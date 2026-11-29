@@ -177,7 +177,8 @@
         'updateParcelStatus',
         'getViewStats',
         'getCheckoutParcels',
-        'getProcurementOrders'
+        'getProcurementOrders',
+        'saveCategoryTree'
       ];
       if (adminProtectedActions.includes(action) && !checkIsAdmin(reqAdminId, reqAdminToken)) {
         return jsonResponse({
@@ -208,6 +209,8 @@
         result = handleAddProduct(postData.data);
       } else if (action === 'updateProduct') {
         result = handleUpdateProduct(postData.data);
+      } else if (action === 'saveCategoryTree') {
+        result = handleSaveCategoryTree(postData.data || postData);
       } else if (action === 'batchUpdateProducts') {
         result = handleBatchUpdateProducts(postData.data);
       } else if (action === 'uploadImages') {

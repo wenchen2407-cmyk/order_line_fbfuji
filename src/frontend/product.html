@@ -1066,7 +1066,7 @@
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbzHdEBRN4OsqvXECkypDGvt_NHOjlAxet_9KP3LeaBJgzRlt478i-qhwDl7WmxcdGch/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
@@ -1619,53 +1619,65 @@
       document.getElementById('productTitle').textContent = currentProduct.name;
       const catElem = document.getElementById('productCategory');
       const catRaw = String(currentProduct.category || currentProduct.supplyMode || '').trim();
-      let mode = '連線';
+      const isLive = currentProduct.isLiveEvent === true || String(currentProduct.isLiveEvent) === '是' || String(currentProduct.isLiveEvent).toLowerCase() === 'true' || catRaw.includes('連線');
+
+      let mode = '預購';
       if (catRaw.includes('現貨')) mode = '現貨';
-      else if (catRaw.includes('預購')) mode = '預購';
-      else mode = '連線';
+      else mode = '預購';
 
       if (catElem) {
         catElem.style.display = 'inline-block';
         catElem.className = 'product-tag';
-        if (mode === '現貨') {
-          catElem.classList.add('tag-instock');
-          catElem.textContent = '⚡ 現貨';
-        } else if (mode === '預購') {
-          catElem.classList.add('tag-preorder');
-          catElem.textContent = '📦 預購';
-        } else {
+        if (isLive) {
+          // ✈️ 親飛連線商品：直接展示親飛連線標籤，隱藏現貨/預購標籤
           catElem.classList.add('tag-live');
           catElem.textContent = '✈️ 親飛連線';
+        } else if (mode === '現貨') {
+          catElem.classList.add('tag-instock');
+          catElem.textContent = '⚡ 現貨';
+        } else {
+          catElem.classList.add('tag-preorder');
+          catElem.textContent = '📦 預購';
         }
       }
 
       // 出貨時間說明區塊 (降低買家催單期待)
       const shipBanner = document.getElementById('shippingExpectationBanner');
       if (shipBanner) {
-        shipBanner.style.display = 'flex';
-        if (mode === '現貨') {
+        if (isLive) {
+          // ✈️ 親飛連線商品：依指示隱藏此出貨說明橫幅
+          shipBanner.style.display = 'none';
+        } else if (mode === '現貨') {
+          shipBanner.style.display = 'flex';
           shipBanner.style.background = '#ecfdf5';
           shipBanner.style.color = '#065f46';
           shipBanner.style.border = '1px solid #a7f3d0';
           shipBanner.innerHTML = '<div>⚡ 本商品為現貨庫存。</div>';
-        } else if (mode === '預購') {
+        } else {
+          shipBanner.style.display = 'flex';
           shipBanner.style.background = '#eff6ff';
           shipBanner.style.color = '#1e40af';
           shipBanner.style.border = '1px solid #bfdbfe';
           shipBanner.innerHTML = '<div>📦 本商品為預購登記，預計下訂後 7-14 個工作天作業處理時間，以實際到貨時間為主。</div>';
-        } else {
-          shipBanner.style.background = '#fffbeb';
-          shipBanner.style.color = '#92400e';
-          shipBanner.style.border = '1px solid #fde68a';
-          shipBanner.innerHTML = '<div>✈️ 本商品為連線，採購完成後回國統一寄出。</div>';
         }
       }
 
-      const priceNum = Number(currentProduct.price) || 0;
-      const origPriceNum = Number(currentProduct.originalPrice) || 0;
+      const rawPriceNum = Number(currentProduct.price) || 0;
+      let priceNum = rawPriceNum;
+      let origPriceNum = Number(currentProduct.originalPrice) || 0;
+
+      // 若啟動親飛連線專案且有特惠價 (livePrice > 0)
+      if (isLive && Number(currentProduct.livePrice) > 0) {
+        const livePriceVal = Number(currentProduct.livePrice);
+        if (!origPriceNum || origPriceNum < rawPriceNum) {
+          origPriceNum = rawPriceNum;
+        }
+        priceNum = livePriceVal;
+      }
+
       document.getElementById('productPrice').textContent = `NT$ ${priceNum.toLocaleString()}`;
 
-      // 專櫃原價：若沒填原價、或原價<=連線價，則隱藏不顯示
+      // 專櫃原價：若沒填原價、或原價<=售價，則隱藏不顯示
       const origPriceElem = document.getElementById('originalPrice');
       if (origPriceNum > 0 && origPriceNum > priceNum) {
         origPriceElem.textContent = `NT$ ${origPriceNum.toLocaleString()}`;

@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/11/22 下午10:12:22 (Asia/Taipei)
+ * 打包時間：2026/11/29 下午11:32:46 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -297,7 +297,8 @@
         'updateParcelStatus',
         'getViewStats',
         'getCheckoutParcels',
-        'getProcurementOrders'
+        'getProcurementOrders',
+        'saveCategoryTree'
       ];
       if (adminProtectedActions.includes(action) && !checkIsAdmin(reqAdminId, reqAdminToken)) {
         return jsonResponse({
@@ -328,6 +329,8 @@
         result = handleAddProduct(postData.data);
       } else if (action === 'updateProduct') {
         result = handleUpdateProduct(postData.data);
+      } else if (action === 'saveCategoryTree') {
+        result = handleSaveCategoryTree(postData.data || postData);
       } else if (action === 'batchUpdateProducts') {
         result = handleBatchUpdateProducts(postData.data);
       } else if (action === 'uploadImages') {
@@ -450,19 +453,39 @@
         const createdAtStr = row[10] ? formatDeadlineStr(row[10]) : '';
         const updatedAtStr = row[21] ? formatDeadlineStr(row[21]) : (createdAtStr || '');
 
+        // 🏷️ 雙層品類系統支援：讀取第 23 欄 (Col W) 之商品分類標籤
+        let categoryTags = [];
+        if (row[22]) {
+          try {
+            const parsedTags = JSON.parse(row[22]);
+            if (Array.isArray(parsedTags)) {
+              categoryTags = parsedTags.map(t => String(t).trim()).filter(Boolean);
+            } else if (typeof parsedTags === 'string') {
+              categoryTags = parsedTags.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+            }
+          } catch (e) {
+            categoryTags = String(row[22]).split(/[,，]/).map(t => t.trim()).filter(Boolean);
+          }
+        }
+
         const rawCategory = String(row[2] || '').trim();
-        let supplyMode = '連線';
-        let normCategory = '✈️ 親飛連線';
+        let supplyMode = '預購';
+        let normCategory = '📦 預購';
         if (rawCategory.includes('現貨')) {
           supplyMode = '現貨';
           normCategory = '⚡ 現貨';
-        } else if (rawCategory.includes('預購')) {
+        } else {
           supplyMode = '預購';
           normCategory = '📦 預購';
-        } else {
-          supplyMode = '連線';
-          normCategory = '✈️ 親飛連線';
         }
+
+        // ✈️ 雙軌與親飛連線專案屬性：讀取第 24 欄 (Col X) 連線狀態 與 第 25 欄 (Col Y) 連線特惠價
+        const rawLiveVal = row[23] ? String(row[23]).trim() : '';
+        // 向下相容：明確標為 '是'，或歷史資料 rawCategory 包含 '連線'
+        const isLiveEvent = rawLiveVal === '是' || rawLiveVal === 'TRUE' || rawLiveVal === 'true' || (rawLiveVal === '' && rawCategory.includes('連線'));
+        const livePriceVal = row[24];
+        const hasLivePrice = livePriceVal !== undefined && livePriceVal !== '' && !isNaN(Number(livePriceVal)) && Number(livePriceVal) > 0;
+        const livePrice = hasLivePrice ? Number(livePriceVal) : 0;
 
         const prodItem = {
           id: row[0],
@@ -470,6 +493,9 @@
           category: normCategory,
           rawCategory: rawCategory,
           supplyMode: supplyMode,
+          categoryTags: categoryTags, // 🏷️ Col W: 勾選之次分類 (陣列)
+          isLiveEvent: isLiveEvent,   // ✈️ Col X: 是否加入親飛連線專案 (布林)
+          livePrice: livePrice,       // 💰 Col Y: 連線專屬特惠價 (若為0表示沿用一般售價)
           originalPrice: hasOrigPrice ? Number(origPriceVal) : 0,
           price: basePrice,
           stock: baseStock,
@@ -709,11 +735,31 @@
         costCellVal = `=IF(OR(N(Q${targetRow})>0, N(T${targetRow})>0), ROUND((N(Q${targetRow}) + N(R${targetRow})) * N(S${targetRow})) + ROUND((N(T${targetRow}) / 1000) * IF(N(U${targetRow})>0, N(U${targetRow}), 240)), ${costCellVal})`;
       }
 
-      // 供應模式 (優先取 supplyMode，次取 category，預設為 '✈️ 親飛連線')
+      // 出貨與庫存 (僅保留雙軌：'⚡ 現貨' 與 '📦 預購'，預設為 '📦 預購')
       let chosenMode = String(data.supplyMode || data.category || '').trim();
       if (chosenMode.includes('現貨')) chosenMode = '⚡ 現貨';
-      else if (chosenMode.includes('預購')) chosenMode = '📦 預購';
-      else chosenMode = '✈️ 親飛連線';
+      else chosenMode = '📦 預購';
+
+      // 🏷️ 雙層品類系統支援：處理第 23 欄 (Col W) 之商品分類標籤 (可傳入陣列或字串)
+      let tagsToStore = '';
+      if (Array.isArray(data.categoryTags)) {
+        tagsToStore = data.categoryTags.map(t => String(t).trim()).filter(Boolean).join(', ');
+      } else if (typeof data.categoryTags === 'string') {
+        tagsToStore = data.categoryTags.trim();
+      }
+
+      // ✈️ 親飛連線活動專案支援：處理第 24 欄 (Col X) 連線狀態 與 第 25 欄 (Col Y) 連線特惠價
+      const isLiveEvent = (data.isLiveEvent === true || data.isLiveEvent === '是' || String(data.isLiveEvent) === '1');
+      const isLiveEventToStore = isLiveEvent ? '是' : '否';
+      const livePriceVal = (isLiveEvent && data.livePrice && Number(data.livePrice) > 0) ? Number(data.livePrice) : '';
+
+      // 確保試算表欄位數至少達 25 欄並補齊表頭
+      if (sheet.getMaxColumns() < 25) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
+      }
+      if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
+      if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
+      if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
 
       sheet.appendRow([
         pid,
@@ -737,7 +783,10 @@
         rate,                        // 欄位 19 (S): 採購匯率
         weight,                      // 欄位 20 (T): 商品重量 (g)
         shipRate,                    // 欄位 21 (U): 國際運費單價 (元/kg)
-        Utilities.formatDate(now, 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss') // 欄位 22 (V): 最後更新時間
+        Utilities.formatDate(now, 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss'), // 欄位 22 (V): 最後更新時間
+        tagsToStore,                 // 欄位 23 (W): 所屬品類標籤 (逗號分隔字串)
+        isLiveEventToStore,          // 欄位 24 (X): 連線活動狀態 (是 / 否)
+        livePriceVal                 // 欄位 25 (Y): 連線特惠價 (NT$)
       ]);
 
       SpreadsheetApp.flush();
@@ -749,7 +798,8 @@
         product: {
           id: pid,
           name: data.name.trim(),
-          category: data.category || '連線好物',
+          category: chosenMode,
+          supplyMode: chosenMode,
           originalPrice: (data.originalPrice && Number(data.originalPrice) > 0) ? Number(data.originalPrice) : 0,
           price: Number(data.price),
           stock: stockQty,
@@ -762,7 +812,12 @@
           status: '上架中',
           costPrice: Number(data.costPrice) || 0,
           costNote: data.costNote || '',
-          deadline: data.deadline ? String(data.deadline).trim() : ''
+          deadline: data.deadline ? String(data.deadline).trim() : '',
+          categoryTags: Array.isArray(data.categoryTags) ? data.categoryTags : (tagsToStore ? tagsToStore.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []),
+          isLiveEvent: isLiveEvent,
+          livePrice: Number(livePriceVal) || 0,
+          createdAt: Utilities.formatDate(now, 'Asia/Taipei', 'yyyy-MM-dd HH:mm'),
+          updatedAt: Utilities.formatDate(now, 'Asia/Taipei', 'yyyy-MM-dd HH:mm')
         }
       };
     } catch (err) {
@@ -906,20 +961,22 @@
 
       const statusVal = data.status === '已下架' ? '已下架' : '上架中';
 
-      // 確保欄位至少有 22 欄
-      if (sheet.getMaxColumns() < 22) {
-        sheet.insertColumnsAfter(sheet.getMaxColumns(), 22 - sheet.getMaxColumns());
+      // 確保欄位至少有 25 欄並補齊表頭
+      if (sheet.getMaxColumns() < 25) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
       }
+      if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
+      if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
+      if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
 
-      // 更新各欄位 (嚴格對齊 22 欄規格)
+      // 更新各欄位 (嚴格對齊 25 欄規格)
       sheet.getRange(rowIndex, 2).setValue(String(data.name || '').trim()); // B: 商品名稱
       let updateMode = String(data.supplyMode || data.category || '').trim();
       if (updateMode.includes('現貨')) updateMode = '⚡ 現貨';
-      else if (updateMode.includes('預購')) updateMode = '📦 預購';
-      else updateMode = '✈️ 親飛連線';
-      sheet.getRange(rowIndex, 3).setValue(updateMode); // C: 供應模式 (三軌模式)
+      else updateMode = '📦 預購';
+      sheet.getRange(rowIndex, 3).setValue(updateMode); // C: 出貨與庫存 (雙軌模式)
       sheet.getRange(rowIndex, 4).setValue((data.originalPrice && Number(data.originalPrice) > 0) ? Number(data.originalPrice) : ''); // D: 專櫃原價
-      sheet.getRange(rowIndex, 5).setValue(basePrice); // E: 連線代購價
+      sheet.getRange(rowIndex, 5).setValue(basePrice); // E: 一般售價
       sheet.getRange(rowIndex, 6).setValue(stockQty); // F: 現貨庫存
       sheet.getRange(rowIndex, 7).setValue(JSON.stringify(specsToStore)); // G: 規格清單(JSON)
       sheet.getRange(rowIndex, 8).setValue(mainImage); // H: 封面主圖網址
@@ -933,7 +990,7 @@
       }
       sheet.getRange(rowIndex, 13).setValue(data.costNote || ''); // M: 採購備註說明
       sheet.getRange(rowIndex, 14).setValue(JSON.stringify(imagesArray)); // N: 所有圖片清單
-      sheet.getRange(rowIndex, 15).setValue(data.deadline ? String(data.deadline).trim() : ''); // O: 指定結單時間
+      sheet.getRange(rowIndex, 15).setValue(data.deadline ? String(data.deadline).trim() : ''); // O: 連線結單時間
       sheet.getRange(rowIndex, 16).setValue(cur); // P: 採購幣別
       sheet.getRange(rowIndex, 17).setValue(preTax); // Q: 原幣稅前金額
       sheet.getRange(rowIndex, 18).setValue(tax); // R: 稅金(原幣)
@@ -941,6 +998,27 @@
       sheet.getRange(rowIndex, 20).setValue(weight); // T: 商品重量(g)
       sheet.getRange(rowIndex, 21).setValue(shipRate); // U: 國際運費單價
       sheet.getRange(rowIndex, 22).setValue(nowStr); // V: 最後更新時間
+
+      // 🏷️ 雙層品類系統支援：更新第 23 欄 (Col W) 之商品分類標籤
+      if (data.categoryTags !== undefined) {
+        let updateTags = '';
+        if (Array.isArray(data.categoryTags)) {
+          updateTags = data.categoryTags.map(t => String(t).trim()).filter(Boolean).join(', ');
+        } else if (typeof data.categoryTags === 'string') {
+          updateTags = data.categoryTags.trim();
+        }
+        sheet.getRange(rowIndex, 23).setValue(updateTags);
+      }
+
+      // ✈️ 親飛連線活動專案支援：更新第 24 欄 (Col X) 連線狀態 與 第 25 欄 (Col Y) 連線特惠價
+      if (data.isLiveEvent !== undefined) {
+        const isLive = (data.isLiveEvent === true || data.isLiveEvent === '是' || String(data.isLiveEvent) === '1');
+        sheet.getRange(rowIndex, 24).setValue(isLive ? '是' : '否');
+      }
+      if (data.livePrice !== undefined) {
+        const lp = (data.livePrice && Number(data.livePrice) > 0) ? Number(data.livePrice) : '';
+        sheet.getRange(rowIndex, 25).setValue(lp);
+      }
 
       SpreadsheetApp.flush();
 
@@ -991,22 +1069,83 @@
       const lastRow = sheet.getLastRow();
       if (lastRow <= 1) return { success: false, message: '商品清單為空' };
 
-      if (sheet.getMaxColumns() < 22) {
-        sheet.insertColumnsAfter(sheet.getMaxColumns(), 22 - sheet.getMaxColumns());
+      // 確保至少有 25 欄以容納 Col W (分類), Col X (連線活動狀態), Col Y (連線特惠價)
+      if (sheet.getMaxColumns() < 25) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
       }
+      if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
+      if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
+      if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
 
       const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss');
       const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
 
       let updatedCount = 0;
-      const targetCol = updateType === 'status' ? 10 : ((updateType === 'category' || updateType === 'supplyMode') ? 3 : 0);
+      // targetCol 映射：
+      // - 'status' => 10 (Col J: 狀態)
+      // - 'supplyMode' => 3 (Col C: 出貨與庫存)
+      // - 'categoryTags' / 'category' => 23 (Col W: 分類)
+      // - 'isLiveEvent' / 'liveEvent' => 24 (Col X: 連線活動狀態)
+      // - 'livePrice' => 25 (Col Y: 連線特惠價)
+      // - 'deadline' => 15 (Col O: 連線結單時間)
+      let targetCol = 0;
+      let finalVal = value;
+      const batchMode = data.batchMode || 'replace'; // 'replace' 覆蓋 (預設) 或 'append' 額外追加
+
+      if (updateType === 'status') {
+        targetCol = 10;
+        finalVal = value === '已下架' ? '已下架' : '上架中';
+      } else if (updateType === 'supplyMode') {
+        targetCol = 3;
+        finalVal = value.includes('現貨') ? '⚡ 現貨' : '📦 預購';
+      } else if (updateType === 'categoryTags' || updateType === 'category') {
+        targetCol = 23;
+        finalVal = Array.isArray(value) ? value.map(t => String(t).trim()).filter(Boolean).join(', ') : String(value).trim();
+      } else if (updateType === 'isLiveEvent' || updateType === 'liveEvent' || updateType === 'joinLiveEvent') {
+        targetCol = 24;
+        finalVal = (value === '否' || value === false || value === 'leave' || updateType === 'leaveLiveEvent') ? '否' : '是';
+      } else if (updateType === 'leaveLiveEvent') {
+        targetCol = 24;
+        finalVal = '否';
+      } else if (updateType === 'deadline') {
+        targetCol = 15;
+        finalVal = String(value).trim();
+      } else if (updateType === 'livePrice') {
+        targetCol = 25;
+        finalVal = (value && Number(value) > 0) ? Number(value) : '';
+      }
+
       if (targetCol === 0) return { success: false, message: '不支援的批次更新類型：' + updateType };
 
       for (let i = 0; i < idRange.length; i++) {
         const currentPid = String(idRange[i][0]).trim();
         if (pids.includes(currentPid)) {
           const row = i + 2;
-          sheet.getRange(row, targetCol).setValue(value);
+          if (targetCol === 23 && batchMode === 'append') {
+            const currentTagsStr = String(sheet.getRange(row, 23).getValue() || '');
+            const existingTags = currentTagsStr.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+            const newTags = Array.isArray(value) ? value : String(value).split(/[,，]/).map(t => t.trim()).filter(Boolean);
+            const merged = [...new Set([...existingTags, ...newTags])].join(', ');
+            sheet.getRange(row, 23).setValue(merged);
+          } else {
+            sheet.getRange(row, targetCol).setValue(finalVal);
+          }
+
+          // 若為批次加入親飛連線 (targetCol === 24 且值為 '是')，同時連動寫入指定結單時間與連線特惠價 (若有提供)
+          if (targetCol === 24 && finalVal === '是') {
+            if (data.deadline) {
+              sheet.getRange(row, 15).setValue(String(data.deadline).trim());
+            }
+            if (data.livePrice !== undefined) {
+              const lp = (data.livePrice && Number(data.livePrice) > 0) ? Number(data.livePrice) : '';
+              sheet.getRange(row, 25).setValue(lp);
+            }
+          } else if (targetCol === 24 && finalVal === '否') {
+            // ⚪️ 整批移出連線：徹底清空 Col 15 (連線結單時間) 與 Col 25 (連線特惠價)
+            sheet.getRange(row, 15).setValue('');
+            sheet.getRange(row, 25).setValue('');
+          }
+
           sheet.getRange(row, 22).setValue(nowStr); // V欄: 最後更新時間
           updatedCount++;
         }
@@ -1114,19 +1253,19 @@
     const lastRow = prodSheet.getLastRow();
     if (lastRow <= 1) return '目前尚無商品資料';
 
-    // 確保表格寬度至少有 22 欄
+    // 確保表格寬度至少有 23 欄
     const maxCols = prodSheet.getMaxColumns();
-    if (maxCols < 22) {
-      prodSheet.insertColumnsAfter(maxCols, 22 - maxCols);
+    if (maxCols < 23) {
+      prodSheet.insertColumnsAfter(maxCols, 23 - maxCols);
     }
 
-    // 確保第 1 列表頭為最新 22 欄標準名稱
+    // 確保第 1 列表頭為最新 23 欄標準名稱 (Col C: 供應模式, Col W: 分類)
     const prodHeaders = [
-      '商品編號', '商品名稱', '分類', '專櫃原價', '連線代購價', '現貨庫存', 
+      '商品編號', '商品名稱', '供應模式', '專櫃原價', '連線代購價', '現貨庫存', 
       '規格清單(JSON)', '封面主圖網址', '商品描述', '狀態', '建立時間',
       '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '指定結單時間',
       '採購幣別', '原幣稅前金額', '稅金(原幣)', '採購匯率', '商品重量(g)', '國際運費(元/kg)',
-      '最後更新時間'
+      '最後更新時間', '分類'
     ];
     prodSheet.getRange(1, 1, 1, prodHeaders.length).setValues([prodHeaders]);
     prodSheet.getRange(1, 1, 1, prodHeaders.length).setBackground('#1e293b').setFontColor('#ffffff').setFontWeight('bold');
@@ -1147,6 +1286,17 @@
       const prodName = String(row[1] || '');
       const currentCost = row[11];
       const note = String(row[12] || '').trim();
+
+      // 供應模式 (Col C, row[2]) 自動校正為標準帶 Emoji 三軌
+      let modeVal = String(row[2] || '').trim();
+      if (modeVal.includes('現貨')) {
+        modeVal = '⚡ 現貨';
+      } else if (modeVal.includes('預購')) {
+        modeVal = '📦 預購';
+      } else {
+        modeVal = '✈️ 親飛連線';
+      }
+      row[2] = modeVal;
 
       let cur = String(row[15] || '').trim().toUpperCase();
       let preTax = row[16];
@@ -1409,7 +1559,14 @@
 
       let targetSpecObj = null;
       let targetSpecIndex = -1;
-      let unitPrice = Number(targetProduct[4]); // 預設為主商品連線代購價
+      let unitPrice = Number(targetProduct[4]); // 預設為主商品售價
+
+      // ✈️ 親飛連線專案特惠價判定：若商品啟用連線且填寫特惠價，優先採用連線特惠價
+      const isLiveProd = targetProduct[23] === '是' || targetProduct[23] === true || String(targetProduct[23]).toLowerCase() === 'true';
+      const livePriceVal = (targetProduct[24] !== undefined && targetProduct[24] !== '') ? Number(targetProduct[24]) : 0;
+      if (isLiveProd && livePriceVal > 0) {
+        unitPrice = livePriceVal;
+      }
 
       if (Array.isArray(specsList)) {
         for (let s = 0; s < specsList.length; s++) {
@@ -3859,14 +4016,14 @@ function testTelegramInEditor() {
   function setupSpreadsheet() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     
-    // 1. 商品清單工作表 (升級支援原幣稅前金額、稅金、匯率、重量、公式連動欄位與最後更新時間)
+    // 1. 商品清單工作表 (升級支援原幣稅前金額、稅金、匯率、重量、公式連動欄位、最後更新時間、分類、連線活動狀態與連線特惠價)
     let prodSheet = ss.getSheetByName(SHEET_NAMES.PRODUCTS);
     const prodHeaders = [
-      '商品編號', '商品名稱', '供應模式', '專櫃原價', '連線代購價', '現貨庫存', 
+      '商品編號', '商品名稱', '出貨與庫存', '專櫃原價', '連線代購價', '現貨庫存', 
       '規格清單(JSON)', '封面主圖網址', '商品描述', '狀態', '建立時間',
-      '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '指定結單時間',
+      '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '連線結單時間',
       '採購幣別', '原幣稅前金額', '稅金(原幣)', '採購匯率', '商品重量(g)', '國際運費(元/kg)',
-      '最後更新時間'
+      '最後更新時間', '分類', '連線活動狀態', '連線特惠價'
     ];
 
     if (!prodSheet) {
@@ -3901,10 +4058,31 @@ function testTelegramInEditor() {
     // 將 O 欄 (第15欄) 設為純文字格式，避免日期被 Excel/Sheets 自動轉換失真
     prodSheet.getRange("O:O").setNumberFormat('@');
 
-    // 1.1 為【商品清單】C 欄建立「供應模式」下拉選單 (現貨 / 預購 / 連線)
+    // 1.1 先為【商品清單】C 欄既有資料進行標準化校正，再套用下拉驗證
     try {
+      const lastRow = prodSheet.getLastRow();
+      if (lastRow >= 2) {
+        const modeValues = prodSheet.getRange(2, 3, lastRow - 1, 1).getValues();
+        let hasChanges = false;
+        for (let r = 0; r < modeValues.length; r++) {
+          const val = String(modeValues[r][0] || '').trim();
+          let newVal = '✈️ 親飛連線';
+          if (val.includes('現貨')) newVal = '⚡ 現貨';
+          else if (val.includes('預購')) newVal = '📦 預購';
+          else newVal = '✈️ 親飛連線';
+          if (newVal !== val) {
+            modeValues[r][0] = newVal;
+            hasChanges = true;
+          }
+        }
+        if (hasChanges) {
+          prodSheet.getRange(2, 3, lastRow - 1, 1).setValues(modeValues);
+        }
+      }
+
+      // 寬鬆建立下拉選單 (setAllowInvalid(true) 避免歷史舊資料卡死報錯)
       const modeRule = SpreadsheetApp.newDataValidation()
-        .requireValueInList(['✈️ 親飛連線', '⚡ 現貨', '📦 預購', '✈️ 連線', '親飛連線', '現貨', '預購', '連線'], true)
+        .requireValueInList(['✈️ 親飛連線', '⚡ 現貨', '📦 預購'], true)
         .setAllowInvalid(true)
         .build();
       prodSheet.getRange("C2:C2000").setDataValidation(modeRule);
@@ -4684,7 +4862,58 @@ function testTelegramInEditor() {
     if (!settings.SHIP_FEE_711_COD) settings.SHIP_FEE_711_COD = '38';
     if (!settings.SHIP_FEE_FAMI_COD) settings.SHIP_FEE_FAMI_COD = '35';
 
+    // 系統雙層品類樹字典 (CATEGORY_TREE_CONFIG) 預設值保護 (僅保留系統內建大類，其餘由使用者自行增減)
+    if (!settings.CATEGORY_TREE_CONFIG) {
+      settings.CATEGORY_TREE_CONFIG = JSON.stringify([
+        { id: 'cat_all', name: '🌟 全部商品', isSystem: true, subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購'] }
+      ]);
+    }
+
     return { success: true, data: settings };
+  }
+
+/**
+  * 儲存系統品類樹字典 (CATEGORY_TREE_CONFIG) 至【系統設定】試算表
+  */
+  function handleSaveCategoryTree(data) {
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(15000);
+    } catch (e) {
+      return { success: false, message: '系統忙碌中，請稍候重試 (Lock timeout)' };
+    }
+
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      let settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (!settSheet) {
+        settSheet = ss.insertSheet(SHEET_NAMES.SETTINGS);
+        settSheet.appendRow(['設定項目 (Key)', '設定值 (Value)', '說明']);
+      }
+
+      const treeJson = (typeof data.tree === 'string') ? data.tree : JSON.stringify(data.tree || []);
+      const rows = settSheet.getDataRange().getValues();
+      let foundIndex = -1;
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0] || '').trim() === 'CATEGORY_TREE_CONFIG') {
+          foundIndex = i + 1;
+          break;
+        }
+      }
+
+      if (foundIndex !== -1) {
+        settSheet.getRange(foundIndex, 2).setValue(treeJson);
+      } else {
+        settSheet.appendRow(['CATEGORY_TREE_CONFIG', treeJson, '商品多品類階層字典配置 (JSON)']);
+      }
+
+      SpreadsheetApp.flush();
+      return { success: true, message: '品類字典儲存成功！', tree: treeJson };
+    } catch (err) {
+      return { success: false, message: '儲存品類字典失敗：' + err.toString() };
+    } finally {
+      lock.releaseLock();
+    }
   }
 
 /**

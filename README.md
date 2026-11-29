@@ -17,6 +17,8 @@
 
 ---
 
-## 📂 系統規劃與文檔
+## 📂 系統規範與升級藍圖
 
-* 詳細架構與業務分析請參閱 Artifact 規劃書：[SYSTEM_DESIGN.md](file:///C:/Users/WW_love_TC/.gemini/antigravity-ide/brain/5a233964-ca81-4986-90e6-e668f780b50b/SYSTEM_DESIGN.md)
+* **🧭 待辦事項總覽與升級藍圖**：[待辦事項總覽_系統升級藍圖.md](file:///Users/wen/projects/Project%20LINE%20Order/待辦事項總覽_系統升級藍圖.md)
+* **🛑 AI 開發與升級強制執行規範**：[AGENTS.md](file:///Users/wen/projects/Project%20LINE%20Order/AGENTS.md)
+* **🚀 部署與維護指南**：[DEPLOYMENT_GUIDE.md](file:///Users/wen/projects/Project%20LINE%20Order/DEPLOYMENT_GUIDE.md)

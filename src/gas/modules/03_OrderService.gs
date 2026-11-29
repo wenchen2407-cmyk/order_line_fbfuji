@@ -76,7 +76,14 @@
 
       let targetSpecObj = null;
       let targetSpecIndex = -1;
-      let unitPrice = Number(targetProduct[4]); // 預設為主商品連線代購價
+      let unitPrice = Number(targetProduct[4]); // 預設為主商品售價
+
+      // ✈️ 親飛連線專案特惠價判定：若商品啟用連線且填寫特惠價，優先採用連線特惠價
+      const isLiveProd = targetProduct[23] === '是' || targetProduct[23] === true || String(targetProduct[23]).toLowerCase() === 'true';
+      const livePriceVal = (targetProduct[24] !== undefined && targetProduct[24] !== '') ? Number(targetProduct[24]) : 0;
+      if (isLiveProd && livePriceVal > 0) {
+        unitPrice = livePriceVal;
+      }
 
       if (Array.isArray(specsList)) {
         for (let s = 0; s < specsList.length; s++) {

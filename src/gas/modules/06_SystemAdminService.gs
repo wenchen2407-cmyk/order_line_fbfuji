@@ -13,14 +13,14 @@
   function setupSpreadsheet() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     
-    // 1. 商品清單工作表 (升級支援原幣稅前金額、稅金、匯率、重量、公式連動欄位與最後更新時間)
+    // 1. 商品清單工作表 (升級支援原幣稅前金額、稅金、匯率、重量、公式連動欄位、最後更新時間、分類、連線活動狀態與連線特惠價)
     let prodSheet = ss.getSheetByName(SHEET_NAMES.PRODUCTS);
     const prodHeaders = [
-      '商品編號', '商品名稱', '供應模式', '專櫃原價', '連線代購價', '現貨庫存', 
+      '商品編號', '商品名稱', '出貨與庫存', '專櫃原價', '連線代購價', '現貨庫存', 
       '規格清單(JSON)', '封面主圖網址', '商品描述', '狀態', '建立時間',
-      '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '指定結單時間',
+      '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '連線結單時間',
       '採購幣別', '原幣稅前金額', '稅金(原幣)', '採購匯率', '商品重量(g)', '國際運費(元/kg)',
-      '最後更新時間'
+      '最後更新時間', '分類', '連線活動狀態', '連線特惠價'
     ];
 
     if (!prodSheet) {
@@ -55,10 +55,31 @@
     // 將 O 欄 (第15欄) 設為純文字格式，避免日期被 Excel/Sheets 自動轉換失真
     prodSheet.getRange("O:O").setNumberFormat('@');
 
-    // 1.1 為【商品清單】C 欄建立「供應模式」下拉選單 (現貨 / 預購 / 連線)
+    // 1.1 先為【商品清單】C 欄既有資料進行標準化校正，再套用下拉驗證
     try {
+      const lastRow = prodSheet.getLastRow();
+      if (lastRow >= 2) {
+        const modeValues = prodSheet.getRange(2, 3, lastRow - 1, 1).getValues();
+        let hasChanges = false;
+        for (let r = 0; r < modeValues.length; r++) {
+          const val = String(modeValues[r][0] || '').trim();
+          let newVal = '✈️ 親飛連線';
+          if (val.includes('現貨')) newVal = '⚡ 現貨';
+          else if (val.includes('預購')) newVal = '📦 預購';
+          else newVal = '✈️ 親飛連線';
+          if (newVal !== val) {
+            modeValues[r][0] = newVal;
+            hasChanges = true;
+          }
+        }
+        if (hasChanges) {
+          prodSheet.getRange(2, 3, lastRow - 1, 1).setValues(modeValues);
+        }
+      }
+
+      // 寬鬆建立下拉選單 (setAllowInvalid(true) 避免歷史舊資料卡死報錯)
       const modeRule = SpreadsheetApp.newDataValidation()
-        .requireValueInList(['✈️ 親飛連線', '⚡ 現貨', '📦 預購', '✈️ 連線', '親飛連線', '現貨', '預購', '連線'], true)
+        .requireValueInList(['✈️ 親飛連線', '⚡ 現貨', '📦 預購'], true)
         .setAllowInvalid(true)
         .build();
       prodSheet.getRange("C2:C2000").setDataValidation(modeRule);
@@ -838,7 +859,58 @@
     if (!settings.SHIP_FEE_711_COD) settings.SHIP_FEE_711_COD = '38';
     if (!settings.SHIP_FEE_FAMI_COD) settings.SHIP_FEE_FAMI_COD = '35';
 
+    // 系統雙層品類樹字典 (CATEGORY_TREE_CONFIG) 預設值保護 (僅保留系統內建大類，其餘由使用者自行增減)
+    if (!settings.CATEGORY_TREE_CONFIG) {
+      settings.CATEGORY_TREE_CONFIG = JSON.stringify([
+        { id: 'cat_all', name: '🌟 全部商品', isSystem: true, subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購'] }
+      ]);
+    }
+
     return { success: true, data: settings };
+  }
+
+/**
+  * 儲存系統品類樹字典 (CATEGORY_TREE_CONFIG) 至【系統設定】試算表
+  */
+  function handleSaveCategoryTree(data) {
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(15000);
+    } catch (e) {
+      return { success: false, message: '系統忙碌中，請稍候重試 (Lock timeout)' };
+    }
+
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      let settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (!settSheet) {
+        settSheet = ss.insertSheet(SHEET_NAMES.SETTINGS);
+        settSheet.appendRow(['設定項目 (Key)', '設定值 (Value)', '說明']);
+      }
+
+      const treeJson = (typeof data.tree === 'string') ? data.tree : JSON.stringify(data.tree || []);
+      const rows = settSheet.getDataRange().getValues();
+      let foundIndex = -1;
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0] || '').trim() === 'CATEGORY_TREE_CONFIG') {
+          foundIndex = i + 1;
+          break;
+        }
+      }
+
+      if (foundIndex !== -1) {
+        settSheet.getRange(foundIndex, 2).setValue(treeJson);
+      } else {
+        settSheet.appendRow(['CATEGORY_TREE_CONFIG', treeJson, '商品多品類階層字典配置 (JSON)']);
+      }
+
+      SpreadsheetApp.flush();
+      return { success: true, message: '品類字典儲存成功！', tree: treeJson };
+    } catch (err) {
+      return { success: false, message: '儲存品類字典失敗：' + err.toString() };
+    } finally {
+      lock.releaseLock();
+    }
   }
 
 /**

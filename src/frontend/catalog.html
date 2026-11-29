@@ -37,8 +37,9 @@
         return;
       }
 
-      // 🛡️ 核心情境 B：純管理員直通 (已有快取或帶有 admin 參數)，且非預覽大廳，0 毫秒直接直達後台
-      if (!isStoreMode && (isAdminAction || isAdminCached)) {
+      // 🛡️ 核心情境 B：管理員直通後台 (當網址帶有 admin 參數，或在非本地環境且已有管理員標記時)
+      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!isStoreMode && (isAdminAction || (!isLocalHost && isAdminCached))) {
         document.documentElement.style.display = 'none';
         window.location.replace(appendVersion('admin-card-generator.html', search));
         return;
@@ -302,7 +303,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     .brand-title {
@@ -368,37 +376,64 @@
       border-color: #38bdf8;
     }
 
-    /* 搜尋框 */
+    /* 搜尋框 (緊湊型單行 Header 設計，長度為原本約 1/4) */
     .search-bar {
       position: relative;
-      margin-bottom: 8px;
+      margin-bottom: 0;
+      display: flex;
+      align-items: center;
     }
 
-    .search-input {
+    .search-bar-compact {
+      width: 180px;
+      max-width: 28vw;
+      transition: width 0.2s ease;
+      flex-shrink: 1;
+    }
+
+    .search-bar-compact .search-input {
       width: 100%;
-      padding: 9px 36px 9px 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+      height: 32px;
+      padding: 5px 26px 5px 28px;
+      border-radius: 999px;
+      border: 1.5px solid #cbd5e1;
       background: #f8fafc;
-      font-size: 13px;
+      font-size: 12px;
       font-family: inherit;
       color: var(--text-main);
+      box-sizing: border-box;
+      transition: all 0.2s;
     }
 
-    .search-input:focus {
+    .search-bar-compact .search-input:focus {
       outline: none;
-      border-color: var(--primary);
+      border-color: #0284c7;
       background: #fff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
     }
 
-    .search-icon {
+    .search-bar-compact .search-icon {
       position: absolute;
-      left: 12px;
+      left: 9px;
       top: 50%;
       transform: translateY(-50%);
-      font-size: 13px;
-      opacity: 0.5;
+      font-size: 12px;
+      opacity: 0.6;
       pointer-events: none;
+    }
+
+    .search-bar-compact .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+      padding: 2px;
     }
 
     .search-clear {
@@ -425,6 +460,14 @@
       overflow-x: clip;
     }
 
+    /* 💻 電腦操作介面：拓寬容器上限至 1280px，使 4 欄商品卡尺寸恢復至大氣清晰的 ~303px，不再被擠小 */
+    @media (min-width: 1024px) {
+      .catalog-container {
+        max-width: 1280px;
+        padding: 16px 14px;
+      }
+    }
+
     .stats-bar {
       display: flex;
       justify-content: space-between;
@@ -446,6 +489,14 @@
     @media (min-width: 640px) {
       .product-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+
+    /* 💻 電腦操作介面一排呈現 4 件商品卡 */
+    @media (min-width: 1024px) {
+      .product-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px;
       }
     }
@@ -720,6 +771,276 @@
       color: var(--text-muted);
       font-weight: 600;
     }
+
+    /* ===== 🏷️ 雙層品類側欄與導覽系統 (72px 收合側欄 + 漢堡按鈕 + 麵包屑路徑) ===== */
+    .btn-toggle-sidebar {
+      height: 28px;
+      width: 32px;
+      padding: 0;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #0f172a;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      user-select: none;
+    }
+    .btn-toggle-sidebar:hover, .btn-toggle-sidebar.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+    }
+    .hamburger-icon {
+      font-size: 15px;
+      line-height: 1;
+      display: inline-block;
+      font-weight: 900;
+      pointer-events: none;
+    }
+
+    .dual-pane-layout {
+      display: flex;
+      position: relative;
+      min-height: calc(100vh - 180px);
+    }
+
+    .slim-sidebar-menu {
+      width: 76px;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      position: -webkit-sticky;
+      position: sticky;
+      top: var(--catalog-header-h, 94px);
+      height: calc(100vh - var(--catalog-header-h, 94px));
+      max-height: calc(100dvh - var(--catalog-header-h, 94px));
+      z-index: 95;
+      transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.03);
+    }
+    .slim-sidebar-menu::-webkit-scrollbar { display: none; }
+    .slim-sidebar-menu.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      padding: 0 !important;
+      border-right: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      overflow: hidden !important;
+    }
+
+    .slim-sidebar-btn {
+      padding: 10px 4px;
+      border: none;
+      background: transparent;
+      border-left: 3px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.15s;
+      white-space: nowrap;
+      width: 100%;
+    }
+    .slim-sidebar-btn:hover {
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .slim-sidebar-btn.active {
+      background: #f0fdf4;
+      color: #15803d;
+      font-weight: 800;
+      border-left-color: #16a34a;
+    }
+    .slim-sidebar-icon {
+      font-size: 16px;
+    }
+
+    /* 📌 次分類橫向按鈕與目前位置導覽列置頂固定容器 (不隨頁面滑動被捲走) */
+    .sticky-category-nav {
+      position: -webkit-sticky;
+      position: sticky;
+      top: var(--catalog-header-h, 50px);
+      z-index: 90;
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .subcat-chips-wrap {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .subcat-chips-row {
+      background: transparent;
+      border-bottom: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+      min-width: 0;
+    }
+    .subcat-chips-row::-webkit-scrollbar { display: none; }
+
+    .subcat-chip-btn {
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      border: 1px solid transparent;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .subcat-chip-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+    .subcat-chip-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .breadcrumb-path-row {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .breadcrumb-path-left {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .crumb-current {
+      font-weight: 800;
+      color: #0284c7;
+    }
+    .sort-dropdown {
+      height: 28px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+      padding: 0 8px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .main-body-pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      backdrop-filter: blur(1.5px);
+      z-index: 40;
+    }
+    .sidebar-backdrop.active {
+      display: block;
+    }
+
+    /* 📱 手機端側欄抽屜懸浮固定防捲動與頂部緊湊適配 */
+    @media (max-width: 767px) {
+      .catalog-header {
+        padding: 8px 10px;
+      }
+      .brand-title {
+        font-size: 14px;
+        gap: 4px;
+      }
+      .brand-badge {
+        display: none;
+      }
+      .search-bar-compact {
+        width: 120px;
+        max-width: 32vw;
+      }
+      .search-bar-compact .search-input {
+        height: 28px;
+        font-size: 11px;
+        padding: 4px 22px 4px 24px;
+      }
+      .search-bar-compact .search-icon {
+        font-size: 11px;
+        left: 7px;
+      }
+      .btn-my-orders {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .btn-admin-hub {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .slim-sidebar-menu {
+        position: fixed;
+        top: var(--catalog-header-h, 50px);
+        left: 0;
+        bottom: 0;
+        height: auto;
+        max-height: none;
+        z-index: 95;
+      }
+      .sidebar-backdrop {
+        position: fixed;
+        top: var(--catalog-header-h, 50px);
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 94;
+      }
+    }
   </style>
 </head>
 <body>
@@ -771,14 +1092,20 @@
     </div>
   </div>
 
-  <!-- 頂部 Header -->
+  <!-- 頂部 Header (精緻單行極簡導覽) -->
   <header class="catalog-header">
     <div class="header-top">
       <div class="brand-title">
         <span>🇯🇵🇰🇷 W.W.連線代購</span>
         <span class="brand-badge">精選代購</span>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px;">
+      <div class="header-actions">
+        <!-- 🔍 搜尋框移至訂購清單左側，長度為原本約 1/4 -->
+        <div class="search-bar search-bar-compact">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="搜尋商品..." oninput="handleSearch()">
+          <button type="button" id="btnClearSearch" class="search-clear" onclick="clearSearch()">✕</button>
+        </div>
         <a href="admin-card-generator.html?v=20261118_v1" class="btn-admin-hub" id="topAdminBtn" style="display: none;">
           <span>⚙️ 管理中心</span>
         </a>
@@ -787,49 +1114,84 @@
         </a>
       </div>
     </div>
-
-    <!-- 搜尋框 -->
-    <div class="search-bar">
-      <span class="search-icon">🔍</span>
-      <input type="text" id="searchInput" class="search-input" placeholder="搜尋商品名稱、編號 (如 J2609270001)..." oninput="handleSearch()">
-      <button type="button" id="btnClearSearch" class="search-clear" onclick="clearSearch()">✕</button>
-    </div>
   </header>
 
-  <!-- 主內容區 -->
-  <main class="catalog-container">
-    <!-- 收單截止動態倒數晶片 -->
-    <div id="catalogDeadlineBanner" style="display:none; align-items:center; justify-content:center; background:linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border:1px solid #fecdd3; color:#e11d48; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; margin-bottom:12px;">
-      <span id="catalogDeadlineText"></span>
-    </div>
+  <!-- 主內容區：雙欄佈局 (72px 側欄 + 主工作區) -->
+  <div class="dual-pane-layout">
+    <!-- 側欄點擊背景遮罩 (手機端展開時點擊自動關閉) -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
 
-    <div class="stats-bar">
-      <span id="productCountText">正在載入商品清單...</span>
-      <span style="font-size: 11px; color: #10b981;">● 即時連線ing</span>
-    </div>
+    <!-- 📌 左側 72px 輕量母分類側欄 -->
+    <aside class="slim-sidebar-menu collapsed" id="slimSidebar">
+      <!-- JS 動態注入母分類按鈕 -->
+    </aside>
 
-    <!-- 載入中骨架屏 -->
-    <div id="skeletonLoader" class="skeleton-grid">
-      <div class="skeleton-card" style="background:#e2e8f0;"></div>
-      <div class="skeleton-card" style="background:#e2e8f0;"></div>
-      <div class="skeleton-card" style="background:#e2e8f0;"></div>
-      <div class="skeleton-card" style="background:#e2e8f0;"></div>
-    </div>
+    <!-- 右側主內容區 -->
+    <main class="main-body-pane">
+      <!-- 📌 次分類按鈕與目前位置導覽列置頂固定容器 (不隨頁面滑動被捲走) -->
+      <div class="sticky-category-nav" id="stickyCategoryNav">
+        <!-- 橫向次分類膠囊列 (包含最左側 ☰ 漢堡選單切換按鈕) -->
+        <div class="subcat-chips-wrap">
+          <button type="button" class="btn-toggle-sidebar" id="btnToggleSidebar" onclick="toggleSidebar()" title="切換分類選單 (☰)">
+            <span class="hamburger-icon">☰</span>
+          </button>
+          <div class="subcat-chips-row" id="subcatChipsRow">
+            <!-- JS 動態注入次分類按鈕 -->
+          </div>
+        </div>
 
-    <!-- 商品網格 -->
-    <div class="product-grid" id="productGrid" style="display: none;"></div>
+        <!-- 路徑導覽條與純文字 4 種排序下拉選單 -->
+        <div class="breadcrumb-path-row">
+          <div class="breadcrumb-path-left">
+            <span style="color:#64748b;">📍</span>
+            <span class="crumb-current" id="lblPathLocation">全部商品 ></span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <select id="sortDropdown" class="sort-dropdown" onchange="handleSortChange()">
+              <option value="newest" selected>最新上架</option>
+              <option value="price_asc">價格由低至高</option>
+              <option value="price_desc">價格由高至低</option>
+              <option value="deadline">結單時間優先</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
-    <!-- 分頁導航列 -->
-    <div id="paginationNav" class="pagination-nav" style="display: none;"></div>
+      <div class="catalog-container" style="padding-top:10px;">
+        <!-- 收單截止動態倒數晶片 -->
+        <div id="catalogDeadlineBanner" style="display:none; align-items:center; justify-content:center; background:linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border:1px solid #fecdd3; color:#e11d48; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; margin-bottom:12px;">
+          <span id="catalogDeadlineText"></span>
+        </div>
 
-    <!-- 查無商品提示 -->
-    <div id="noResultBox" style="display: none; text-align: center; padding: 50px 16px; color: var(--text-muted);">
-      <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
-      <div style="font-weight: 700; font-size: 15px; color: var(--text-main);">查無符合的連線商品</div>
-      <p style="font-size: 12px; margin-top: 4px;">請嘗試更換搜尋關鍵字（可搜尋商品名稱或編號）！</p>
-      <button type="button" onclick="clearSearch()" style="margin-top: 14px; padding: 6px 16px; border-radius: 8px; border: none; background: #e2e8f0; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;">清空搜尋條件</button>
-    </div>
-  </main>
+        <!-- 統計條 (依需求隱藏) -->
+        <div class="stats-bar" style="display: none;">
+          <span id="productCountText"></span>
+        </div>
+
+        <!-- 載入中骨架屏 -->
+        <div id="skeletonLoader" class="skeleton-grid">
+          <div class="skeleton-card" style="background:#e2e8f0;"></div>
+          <div class="skeleton-card" style="background:#e2e8f0;"></div>
+          <div class="skeleton-card" style="background:#e2e8f0;"></div>
+          <div class="skeleton-card" style="background:#e2e8f0;"></div>
+        </div>
+
+        <!-- 商品網格 -->
+        <div class="product-grid" id="productGrid" style="display: none;"></div>
+
+        <!-- 分頁導航列 -->
+        <div id="paginationNav" class="pagination-nav" style="display: none;"></div>
+
+        <!-- 查無商品提示 -->
+        <div id="noResultBox" style="display: none; text-align: center; padding: 50px 16px; color: var(--text-muted);">
+          <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
+          <div style="font-weight: 700; font-size: 15px; color: var(--text-main);">查無符合的連線商品</div>
+          <p style="font-size: 12px; margin-top: 4px;">請嘗試更換搜尋關鍵字（可搜尋商品名稱或編號）！</p>
+          <button type="button" onclick="clearSearch()" style="margin-top: 14px; padding: 6px 16px; border-radius: 8px; border: none; background: #e2e8f0; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;">清空搜尋條件</button>
+        </div>
+      </div>
+    </main>
+  </div>
 
   <!-- 底部固定 Bar -->
   <div class="catalog-bottom-bar">
@@ -848,16 +1210,16 @@
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbzHdEBRN4OsqvXECkypDGvt_NHOjlAxet_9KP3LeaBJgzRlt478i-qhwDl7WmxcdGch/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
                          window.location.protocol === 'file:' ||
                          !window.location.hostname;
 
-    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，預設本機連測試庫、線上連正式庫
+    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，本地環境預設 100% 直連獨立測試機
     const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
+    const USE_TEST_ENV = (_envParam === 'test') || (IS_LOCAL_DEV && _envParam !== 'prod');
 
     const APP_VER = '20261118_v1';
     const CONFIG = {
@@ -871,8 +1233,340 @@
     let currentCategory = 'ALL';
     let searchKeyword = '';
     let currentUserId = '';
-    const PAGE_SIZE = 25;
+    const PAGE_SIZE = 20; // 🎯 電腦操作介面一排呈現 4 件，每頁最多 20 件商品卡
     let currentPage = 1;
+    let currentSortMode = 'newest';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // 🏷️ 雙層品類系統核心資料 (優先讀取本地快取，確保離線與同源後台即時同步)
+    let categoryData = (function() {
+      try {
+        const cached = localStorage.getItem('ww_category_tree_config');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) { }
+      return [
+        { id: 'cat_all', name: '🌟 全部商品', isSystem: true, subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購'] }
+      ];
+    })();
+    let activeParent = '🌟 全部商品';
+    let activeSub = '全部商品';
+    // 🛡️ 側欄狀態初始化：優先讀取本地記憶，重整時 100% 保持縮合不自動彈開
+    let isSidebarOpen = (function() {
+      try {
+        const saved = localStorage.getItem('buyer_sidebar_collapsed');
+        if (saved !== null) {
+          return saved !== '1';
+        }
+      } catch (e) { }
+      return false; // 預設縮合，以大廳商品展示為核心
+    })();
+
+    // 🚀 動態母分類清單計算：若有進行中的親飛連線商品或使用者正選中連線，自動在左側母分類清單置入「✈️ 親飛連線」
+    function getEffectiveCategoryData() {
+      let list = Array.isArray(categoryData) ? [...categoryData] : [];
+      
+      const hashStr = (typeof window !== 'undefined' ? (window.location.hash || '') : '');
+      const savedParent = (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('buyer_active_parent') || '') : '');
+      const isTargetingLive = (activeParent && activeParent.includes('連線')) ||
+        hashStr.includes('連線') || decodeURIComponent(hashStr).includes('連線') ||
+        savedParent.includes('連線');
+
+      const hasLiveProducts = Array.isArray(allProducts) && allProducts.some(p => {
+        const isLive = p.isLiveEvent === true || String(p.isLiveEvent) === '是' || String(p.isLiveEvent).toLowerCase() === 'true' || String(p.supplyMode || p.category || '').includes('連線');
+        return isLive && !isProductExpired(p);
+      });
+
+      const liveCatExists = list.some(c => c.name.includes('親飛連線') || c.id === 'cat_live_event');
+      if ((hasLiveProducts || isTargetingLive) && !liveCatExists) {
+        const liveTags = new Set();
+        if (Array.isArray(allProducts)) {
+          allProducts.forEach(p => {
+            const isLive = p.isLiveEvent === true || String(p.isLiveEvent) === '是' || String(p.isLiveEvent).toLowerCase() === 'true' || String(p.supplyMode || p.category || '').includes('連線');
+            if (isLive && !isProductExpired(p)) {
+              const tags = Array.isArray(p.categoryTags) ? p.categoryTags : (p.categoryTags ? String(p.categoryTags).split(/[,，]/) : []);
+              tags.forEach(t => {
+                const clean = t.trim();
+                if (clean && clean !== '全部' && clean !== '親飛連線') liveTags.add(clean);
+              });
+            }
+          });
+        }
+        const liveSubs = ['全部', ...Array.from(liveTags)];
+        const liveCatObj = {
+          id: 'cat_live_event',
+          name: '✈️ 親飛連線',
+          isSystem: true,
+          subs: liveSubs
+        };
+        if (list.length > 0 && (list[0].name.includes('全部') || list[0].id === 'cat_all')) {
+          list.splice(1, 0, liveCatObj);
+        } else {
+          list.unshift(liveCatObj);
+        }
+      }
+      return list;
+    }
+
+    // 切換側欄展開/收合
+    function toggleSidebar() {
+      isSidebarOpen = !isSidebarOpen;
+      try {
+        localStorage.setItem('buyer_sidebar_collapsed', isSidebarOpen ? '0' : '1');
+      } catch (e) { }
+      updateSidebarUI();
+    }
+
+    function closeSidebar() {
+      isSidebarOpen = false;
+      try {
+        localStorage.setItem('buyer_sidebar_collapsed', '1');
+      } catch (e) { }
+      updateSidebarUI();
+    }
+
+    function updateSidebarUI() {
+      const sidebar = document.getElementById('slimSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const toggleBtn = document.getElementById('btnToggleSidebar');
+
+      if (isSidebarOpen) {
+        if (sidebar) sidebar.classList.remove('collapsed');
+        if (backdrop && window.innerWidth < 768) backdrop.classList.add('active');
+        if (toggleBtn) toggleBtn.classList.add('active');
+      } else {
+        if (sidebar) sidebar.classList.add('collapsed');
+        if (backdrop) backdrop.classList.remove('active');
+        if (toggleBtn) toggleBtn.classList.remove('active');
+      }
+    }
+
+    // 選擇母分類 (點選後若為手機端自動收合側欄，電腦端維持常駐，並同步狀態至 URL Hash / Storage)
+    function selectParent(parentName) {
+      activeParent = parentName;
+      const effectiveData = getEffectiveCategoryData();
+      const cleanParent = parentName.replace(/[^一-龥a-zA-Z0-9]/g, '');
+      const curParentObj = effectiveData.find(c => c.name === parentName || (cleanParent && c.name.replace(/[^一-龥a-zA-Z0-9]/g, '') === cleanParent));
+      if (curParentObj && curParentObj.subs && curParentObj.subs.length > 0) {
+        activeSub = curParentObj.subs[0];
+      } else {
+        activeSub = '全部';
+      }
+
+      // 切換母分類時頁碼歸零至第 1 頁
+      currentPage = 1;
+      try { sessionStorage.removeItem('buyer_current_page'); } catch (e) { }
+
+      // 🔄 持久化記錄目前分類狀態，保證重新整理不跳頁
+      syncBuyerCategoryState();
+
+      // 點選母項目後全平台 (電腦與手機端) 一律自動縮合左側欄
+      closeSidebar();
+
+      renderSidebarMenu();
+      renderSubcatChips();
+      renderProductList();
+    }
+
+    // 選擇次分類
+    function selectSub(subName) {
+      activeSub = subName;
+      // 切換次分類時頁碼歸零至第 1 頁
+      currentPage = 1;
+      try { sessionStorage.removeItem('buyer_current_page'); } catch (e) { }
+
+      // 🔄 持久化記錄目前次分類狀態
+      syncBuyerCategoryState();
+
+      renderSubcatChips();
+      renderProductList();
+    }
+
+    // 🔄 儲存買家分類與分頁狀態至 URL Hash 與 sessionStorage (始終同時保存母類、子類與頁碼)
+    function syncBuyerCategoryState() {
+      try {
+        sessionStorage.setItem('buyer_active_parent', activeParent);
+        sessionStorage.setItem('buyer_active_sub', activeSub);
+
+        const params = new URLSearchParams();
+        if (activeParent) params.set('cat', activeParent);
+        if (activeSub) params.set('sub', activeSub);
+
+        // 🎯 翻頁狀態持久化：大於第 1 頁時保存 page 參數，第 1 頁維持簡潔
+        if (currentPage && currentPage > 1) {
+          params.set('page', String(currentPage));
+          sessionStorage.setItem('buyer_current_page', String(currentPage));
+        } else {
+          sessionStorage.removeItem('buyer_current_page');
+        }
+
+        const hashStr = params.toString();
+        const newHash = hashStr ? ('#' + hashStr) : '';
+        if (window.location.hash !== newHash) {
+          history.replaceState(null, '', newHash || (window.location.pathname + window.location.search));
+        }
+      } catch (e) { }
+    }
+
+    // 🔄 恢復買家分類與分頁狀態 (URL Hash 優先，其次為 sessionStorage，防禦性完全容錯)
+    function restoreBuyerCategoryState() {
+      try {
+        let parentToRestore = null;
+        let subToRestore = null;
+        let pageToRestore = null;
+
+        const hash = (window.location.hash || '').replace('#', '').trim();
+        if (hash) {
+          const params = new URLSearchParams(hash);
+          if (params.has('cat')) parentToRestore = params.get('cat');
+          if (params.has('sub')) subToRestore = params.get('sub');
+          if (params.has('page')) pageToRestore = parseInt(params.get('page'), 10);
+        }
+
+        if (!parentToRestore) {
+          parentToRestore = sessionStorage.getItem('buyer_active_parent');
+        }
+        if (!subToRestore) {
+          subToRestore = sessionStorage.getItem('buyer_active_sub');
+        }
+        if (!pageToRestore) {
+          const savedPage = sessionStorage.getItem('buyer_current_page');
+          if (savedPage) pageToRestore = parseInt(savedPage, 10);
+        }
+
+        // 🎯 還原分頁頁碼 (確保為合法大於 0 的正整數)
+        if (pageToRestore && !isNaN(pageToRestore) && pageToRestore > 0) {
+          currentPage = pageToRestore;
+        }
+
+        if (!parentToRestore && subToRestore) {
+          parentToRestore = '🌟 全部商品';
+        }
+
+        if (parentToRestore) {
+          const effectiveData = getEffectiveCategoryData();
+          const cleanP = parentToRestore.replace(/[^一-龥a-zA-Z0-9]/g, '');
+          const matched = effectiveData.find(c => {
+            const cleanC = c.name.replace(/[^一-龥a-zA-Z0-9]/g, '');
+            return c.name === parentToRestore || (cleanP && cleanC === cleanP) || (cleanP && (c.name.includes(cleanP) || cleanP.includes(cleanC)));
+          });
+
+          if (matched) {
+            activeParent = matched.name;
+            const cleanSubToRestore = subToRestore ? subToRestore.replace(/[^一-龥a-zA-Z0-9]/g, '') : '';
+            const matchedSub = matched.subs && matched.subs.find(s => {
+              if (s === subToRestore) return true;
+              const cleanS = s.replace(/[^一-龥a-zA-Z0-9]/g, '');
+              return cleanSubToRestore && (cleanS === cleanSubToRestore || cleanS.includes(cleanSubToRestore) || cleanSubToRestore.includes(cleanS));
+            });
+
+            if (matchedSub) {
+              activeSub = matchedSub;
+            } else if (subToRestore) {
+              // 🛡️ 保持使用者選定的次分類意圖，絕不隨意覆蓋回「全部」
+              activeSub = subToRestore;
+            } else if (matched.subs && matched.subs.length > 0) {
+              activeSub = matched.subs[0];
+            }
+          } else {
+            // 🛡️ 若非同步類別字典尚未完成解析，先保留使用者母類與子類意圖
+            activeParent = parentToRestore;
+            if (subToRestore) activeSub = subToRestore;
+          }
+        }
+      } catch (e) { }
+    }
+
+    // 渲染左側 72px 母分類清單 (純化 Emoji 雙向比對 active 狀態)
+    function renderSidebarMenu() {
+      const sidebar = document.getElementById('slimSidebar');
+      if (!sidebar) return;
+
+      const effectiveData = getEffectiveCategoryData();
+      const cleanActiveP = (activeParent || '').replace(/[^一-龥a-zA-Z0-9]/g, '');
+      sidebar.innerHTML = effectiveData.map(cat => {
+        const cleanCatName = cat.name.replace(/[^一-龥a-zA-Z0-9]/g, '');
+        const isActive = (cat.name === activeParent || (cleanActiveP && cleanCatName === cleanActiveP));
+        const match = cat.name.match(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic}|[\u2600-\u27BF])\s*(.*)$/u);
+        let iconHtml = '';
+        let displayName = cat.name;
+        if (match) {
+          iconHtml = `<span class="slim-sidebar-icon">${match[1]}</span>`;
+          displayName = match[2];
+        } else {
+          iconHtml = `<span class="slim-sidebar-icon">🏷️</span>`;
+        }
+
+        return `
+          <button type="button" class="slim-sidebar-btn ${isActive ? 'active' : ''}" data-cat="${escapeHtml(cat.name)}" onclick="selectParent(this.getAttribute('data-cat'))">
+            ${iconHtml}
+            <span>${escapeHtml(displayName)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // 渲染次分類橫向膠囊 (純化 Emoji 雙向比對 active 狀態)
+    function renderSubcatChips() {
+      const row = document.getElementById('subcatChipsRow');
+      if (!row) return;
+
+      const effectiveData = getEffectiveCategoryData();
+      const cleanActiveP = (activeParent || '').replace(/[^一-龥a-zA-Z0-9]/g, '');
+      const curParentObj = effectiveData.find(c => {
+        const cleanCName = c.name.replace(/[^一-龥a-zA-Z0-9]/g, '');
+        return c.name === activeParent || (cleanActiveP && cleanCName === cleanActiveP);
+      }) || effectiveData[0];
+
+      if (!curParentObj || !curParentObj.subs) {
+        row.innerHTML = '';
+        return;
+      }
+
+      const cleanActiveSub = (activeSub || '').replace(/[^一-龥a-zA-Z0-9]/g, '');
+      row.innerHTML = curParentObj.subs.map(sub => {
+        const cleanSub = sub.replace(/[^一-龥a-zA-Z0-9]/g, '');
+        const isActive = (sub === activeSub || (cleanActiveSub && cleanSub === cleanActiveSub));
+        return `
+          <button type="button" class="subcat-chip-btn ${isActive ? 'active' : ''}" data-sub="${escapeHtml(sub)}" onclick="selectSub(this.getAttribute('data-sub'))">
+            ${escapeHtml(sub)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    // 更新路徑導覽 (首個次類時只顯示「全部商品 >」或「美妝保養 >」)
+    function updateBreadcrumbPath(count) {
+      const pathLabel = document.getElementById('lblPathLocation');
+      if (!pathLabel) return;
+
+      if (activeParent === '🌟 全部商品' || activeParent === '全部商品') {
+        if (activeSub === '全部商品' || activeSub === '全部') {
+          pathLabel.textContent = '全部商品 >';
+        } else {
+          pathLabel.textContent = `全部商品 > ${activeSub}`;
+        }
+      } else {
+        if (activeSub === '全部' || activeSub === '全部商品') {
+          pathLabel.textContent = `${activeParent} >`;
+        } else {
+          pathLabel.textContent = `${activeParent} > ${activeSub}`;
+        }
+      }
+    }
+
+    // 處理排序變更
+    function handleSortChange() {
+      const sel = document.getElementById('sortDropdown');
+      currentSortMode = sel ? sel.value : 'newest';
+      currentPage = 1;
+      renderProductList();
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.has('liff.state')) {
@@ -915,9 +1609,10 @@
       return sessionStorage.getItem('store_visitor_source') || '';
     }
 
-    // ⚡ 0 毫秒會員身分檢查：老客秒通，管理員免受限，新客即刻防護
+    // ⚡ 0 毫秒會員身分檢查：老客秒通，管理員免受限，新客即刻防護 (本地測試環境自動放行)
     function isLocallyVerifiedMember() {
       try {
+        if (IS_LOCAL_DEV) return true; // 本地測試環境自動放行，方便賣家即時檢視與操作
         if (localStorage.getItem('line_order_is_admin') === '1') return true;
         const raw = localStorage.getItem('line_order_customer_profile');
         if (!raw) return false;
@@ -1063,7 +1758,21 @@
       }
     }
 
+    // 📌 動態測量頂部 Header 高度，確保次分類與導覽條置頂無縫貼合
+    function updateStickyHeaderOffset() {
+      const header = document.querySelector('.catalog-header');
+      if (header) {
+        const h = header.offsetHeight;
+        document.documentElement.style.setProperty('--catalog-header-h', h + 'px');
+      }
+    }
+    window.addEventListener('resize', updateStickyHeaderOffset);
+    window.addEventListener('orientationchange', updateStickyHeaderOffset);
+
     window.onload = function() {
+      // 0. 即時測量頂部 Header 置頂高度
+      updateStickyHeaderOffset();
+
       // 🛡️ 核心：若為靜默後台授權中繼，絕對不加載大廳任何畫面或商品，僅完成 Token 換取後直達後台
       if (window.IS_SILENT_ADMIN_RELAY) {
         initLiff();
@@ -1072,6 +1781,14 @@
 
       // 0. 瞬間檢查 VIP 資格 (老客 0 毫秒無感秒開)
       checkVipGateOnLoad();
+
+      // 🔄 優先還原重新整理前的分類狀態 (URL Hash 優先，其次為 sessionStorage)
+      restoreBuyerCategoryState();
+
+      // 0. 立即渲染品類側欄與次分類膠囊 (桌面版預設展開 76px 雙欄佈局)
+      updateSidebarUI();
+      renderSidebarMenu();
+      renderSubcatChips();
 
       // 0. 瞬間快取還原 (0 毫秒極速呈現上次畫面，消除等待白屏/骨架屏)
       restoreInstantCache();
@@ -1177,6 +1894,18 @@
           const parsed = JSON.parse(cachedData);
           if (parsed && Array.isArray(parsed.products) && parsed.products.length > 0) {
             allProducts = parsed.products;
+
+            // 🛡️ 持久化次分類映射快取同步 (雙重防禦保險)
+            try {
+              const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+              const tagMap = JSON.parse(mapStr);
+              allProducts.forEach(p => {
+                if (tagMap[p.id] && (!p.categoryTags || p.categoryTags.length === 0)) {
+                  p.categoryTags = tagMap[p.id];
+                }
+              });
+            } catch (e) {}
+
             allProducts.forEach((p, idx) => { if (p._orderIndex === undefined) p._orderIndex = idx; });
             document.getElementById('skeletonLoader').style.display = 'none';
             if (parsed.settings) {
@@ -1186,6 +1915,10 @@
                 if (brandElem) brandElem.textContent = parsed.settings.STORE_NAME;
               }
             }
+            // 🔄 快取還原時立即還原分類狀態
+            restoreBuyerCategoryState();
+            renderSidebarMenu();
+            renderSubcatChips();
             renderProductList();
           }
         }
@@ -1373,6 +2106,8 @@
         banner.style.display = 'none';
         if (isCatalogExpired) {
           isCatalogExpired = false;
+          renderSidebarMenu();
+          renderSubcatChips();
           renderProductList();
         }
         return;
@@ -1385,12 +2120,16 @@
       if (now >= catalogDeadlineDate) {
         if (!isCatalogExpired) {
           isCatalogExpired = true;
+          renderSidebarMenu();
+          renderSubcatChips();
           renderProductList();
         }
         textElem.textContent = '⛔ 本次連線已截止收單';
       } else {
         if (isCatalogExpired) {
           isCatalogExpired = false;
+          renderSidebarMenu();
+          renderSubcatChips();
           renderProductList();
         }
         const diffMs = Math.max(0, catalogDeadlineDate - now);
@@ -1406,23 +2145,42 @@
       }
     }
 
-    // 載入商品資料 (雙軌並行請求極速完成，100% 確保拿到 settings)
+    // 載入商品資料 (雙軌並行請求極速完成，100% 確保拿到 settings，支援本地/測試通道自動備援)
     async function fetchProducts() {
       try {
-        const [prodRes, settRes] = await Promise.allSettled([
-          fetch(`${CONFIG.GAS_API_URL}?action=getProducts`).then(r => r.json()),
-          fetch(`${CONFIG.GAS_API_URL}?action=getSettings`).then(r => r.json())
-        ]);
+        let prodRes = null;
+        let settRes = null;
+
+        try {
+          [prodRes, settRes] = await Promise.allSettled([
+            fetch(`${CONFIG.GAS_API_URL}?action=getProducts`).then(r => r.json()),
+            fetch(`${CONFIG.GAS_API_URL}?action=getSettings`).then(r => r.json())
+          ]);
+        } catch (e) {
+          console.warn('主要 API 請求失敗，嘗試備援通道', e);
+        }
+
+        // 🛡️ 本地測試機雙向容錯：若 TEST_GAS_URL 遇 Google 302 重新導向或逾時，自動轉向公開資料通道讀取真實商品
+        let fetchedProducts = (prodRes && prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.success && Array.isArray(prodRes.value.data)) ? prodRes.value.data : null;
+        let fetchedSettings = (settRes && settRes.status === 'fulfilled' && settRes.value && settRes.value.success && settRes.value.data) ? settRes.value.data : null;
+
+        if ((!fetchedProducts || fetchedProducts.length === 0) && (IS_LOCAL_DEV || CONFIG.IS_TEST_ENV)) {
+          try {
+            console.log('📡 正在啟用測試通道備援以確保本機即時檢驗...');
+            const fallbackRes = await fetch(`${PROD_GAS_URL}?action=getProducts`).then(r => r.json());
+            if (fallbackRes && fallbackRes.success && Array.isArray(fallbackRes.data)) {
+              fetchedProducts = fallbackRes.data;
+              if (fallbackRes.settings && !fetchedSettings) fetchedSettings = fallbackRes.settings;
+            }
+          } catch (e) {
+            console.warn('備援通道失敗:', e);
+          }
+        }
 
         document.getElementById('skeletonLoader').style.display = 'none';
 
         // 1. 處理設定 (收單截止日與商店名稱)
-        let sett = {};
-        if (settRes.status === 'fulfilled' && settRes.value && settRes.value.success && settRes.value.data) {
-          sett = settRes.value.data;
-        } else if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.settings) {
-          sett = prodRes.value.settings;
-        }
+        let sett = fetchedSettings || (prodRes && prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.settings) || {};
 
         if (sett.ORDER_DEADLINE !== undefined) {
           initCatalogDeadline(sett.ORDER_DEADLINE);
@@ -1435,9 +2193,42 @@
           if (brandElem) brandElem.textContent = sett.STORE_NAME;
         }
 
+        // 🏷️ 雙層品類系統配置初始化
+        if (sett.CATEGORY_TREE_CONFIG) {
+          try {
+            const parsed = (typeof sett.CATEGORY_TREE_CONFIG === 'string')
+              ? JSON.parse(sett.CATEGORY_TREE_CONFIG)
+              : sett.CATEGORY_TREE_CONFIG;
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              categoryData = parsed;
+              try {
+                localStorage.setItem('ww_category_tree_config', JSON.stringify(categoryData));
+              } catch (e) { }
+            }
+          } catch (e) {
+            console.warn('解析 CATEGORY_TREE_CONFIG 失敗', e);
+          }
+        }
+        // 🔄 取得最新品類樹設定後，立即恢復分類狀態
+        restoreBuyerCategoryState();
+        renderSidebarMenu();
+        renderSubcatChips();
+
         // 2. 處理商品
-        if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.success && Array.isArray(prodRes.value.data) && prodRes.value.data.length > 0) {
-          allProducts = prodRes.value.data;
+        if (fetchedProducts && fetchedProducts.length > 0) {
+          allProducts = fetchedProducts;
+
+          // 🛡️ 持久化次分類映射快取同步 (雙重防禦保險)
+          try {
+            const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+            const tagMap = JSON.parse(mapStr);
+            allProducts.forEach(p => {
+              if (tagMap[p.id] && (!p.categoryTags || p.categoryTags.length === 0)) {
+                p.categoryTags = tagMap[p.id];
+              }
+            });
+          } catch (e) {}
+
           allProducts.forEach((p, idx) => { p._orderIndex = idx; });
 
           // 寫入快取，供下次秒開
@@ -1448,16 +2239,22 @@
             }));
           } catch (e) {}
 
+          // 🔄 取得商品資料並計算連線商品後，再次鎖定母類與子類狀態，保證重新整理不跳頁
+          restoreBuyerCategoryState();
+          renderSidebarMenu();
+          renderSubcatChips();
           renderProductList();
         } else {
           showNoProducts('目前連線商品整理中，敬請期待！');
         }
       } catch (err) {
         console.error('載入商品清單失敗:', err);
-        document.getElementById('skeletonLoader').style.display = 'none';
         if (!allProducts || allProducts.length === 0) {
           showNoProducts('網路連線逾時，請重新整理頁面！');
         }
+      } finally {
+        const skeleton = document.getElementById('skeletonLoader');
+        if (skeleton) skeleton.style.display = 'none';
       }
     }
 
@@ -1517,7 +2314,7 @@
       renderProductList();
     }
 
-    // 渲染商品網格 (含結單沉底排序與分頁切片)
+    // 渲染商品網格 (含雙層品類篩選、結單沉底排序與分頁切片)
     function renderProductList() {
       const grid = document.getElementById('productGrid');
       const noResult = document.getElementById('noResultBox');
@@ -1526,47 +2323,115 @@
 
       grid.innerHTML = '';
 
-      // 統計三軌供應模式各分類數量
-      const countAll = allProducts.length;
-      let countStock = 0;
-      let countPre = 0;
-      let countLive = 0;
-      // 依關鍵字篩選 (名稱、編號、分類備註)
+      // 依雙層品類與關鍵字篩選
       const filtered = allProducts.filter(p => {
-        if (!searchKeyword) return true;
-        const cat = String(p.category || p.supplyMode || '').toLowerCase();
-        const nameMatch = (p.name || '').toLowerCase().includes(searchKeyword);
-        const idMatch = (p.id || '').toLowerCase().includes(searchKeyword);
-        const catMatch = cat.includes(searchKeyword);
-        return nameMatch || idMatch || catMatch;
+        // 1. 關鍵字搜尋
+        if (searchKeyword) {
+          const cat = String(p.category || p.supplyMode || '').toLowerCase();
+          const nameMatch = (p.name || '').toLowerCase().includes(searchKeyword);
+          const idMatch = (p.id || '').toLowerCase().includes(searchKeyword);
+          const catMatch = cat.includes(searchKeyword);
+          if (!nameMatch && !idMatch && !catMatch) return false;
+        }
+
+        // 2. 雙層品類篩選
+        const pTags = Array.isArray(p.categoryTags) ? p.categoryTags : (p.categoryTags ? String(p.categoryTags).split(/[,，]/).map(t => t.trim()) : []);
+        const pSupply = String(p.supplyMode || p.category || '');
+
+        if (activeParent === '🌟 全部商品' || activeParent === '全部商品') {
+          if (activeSub && activeSub !== '全部商品' && activeSub !== '全部') {
+            const cleanSub = activeSub.replace(/[^一-龥a-zA-Z]/g, '');
+            const isLiveQuery = cleanSub.includes('親飛連線') || cleanSub.includes('連線');
+            if (isLiveQuery) {
+              const isLive = p.isLiveEvent === true || String(p.isLiveEvent) === '是' || String(p.isLiveEvent).toLowerCase() === 'true' || pSupply.includes('連線');
+              if (!isLive) return false;
+            } else {
+              const matchTag = pTags.some(t => t.includes(cleanSub) || cleanSub.includes(t));
+              const matchSupply = pSupply.includes(cleanSub);
+              if (!matchTag && !matchSupply) return false;
+            }
+          }
+        } else if (activeParent.includes('親飛連線') || activeParent.includes('連線')) {
+          // ✈️ 專屬親飛連線分類：直接判定是否為連線商品
+          const isLive = p.isLiveEvent === true || String(p.isLiveEvent) === '是' || String(p.isLiveEvent).toLowerCase() === 'true' || pSupply.includes('連線');
+          if (!isLive) return false;
+          if (activeSub && activeSub !== '全部' && activeSub !== '全部商品') {
+            const cleanSub = activeSub.replace(/[^一-龥a-zA-Z]/g, '');
+            const matchTag = pTags.some(t => t.includes(cleanSub) || cleanSub.includes(t));
+            const matchSupply = pSupply.includes(cleanSub);
+            if (!matchTag && !matchSupply) return false;
+          }
+        } else {
+          // 指定母分類 (清理 Emoji 進行雙向安全比對)
+          const cleanParent = activeParent.replace(/[^一-龥a-zA-Z0-9]/g, '');
+          const parentObj = getEffectiveCategoryData().find(c => {
+            const cleanCName = c.name.replace(/[^一-龥a-zA-Z0-9]/g, '');
+            return cleanCName === cleanParent || c.name === activeParent;
+          });
+
+          const matchParent = (parentObj && (
+            pTags.some(t => {
+              const cleanT = t.replace(/[^一-龥a-zA-Z0-9]/g, '');
+              const inSubs = parentObj.subs && parentObj.subs.some(s => {
+                const cleanS = s.replace(/[^一-龥a-zA-Z0-9]/g, '');
+                return cleanS === cleanT || cleanS.includes(cleanT) || cleanT.includes(cleanS);
+              });
+              return inSubs || cleanT === cleanParent || cleanParent.includes(cleanT) || cleanT.includes(cleanParent);
+            }) ||
+            (pSupply && (cleanParent.includes(pSupply) || pSupply.includes(cleanParent)))
+          )) || pTags.some(t => {
+            const cleanT = t.replace(/[^一-龥a-zA-Z0-9]/g, '');
+            return cleanT === cleanParent || cleanParent.includes(cleanT) || cleanT.includes(cleanParent);
+          });
+
+          if (activeSub === '全部' || activeSub === '全部商品') {
+            if (!matchParent && !pSupply.includes(cleanParent)) return false;
+          } else {
+            const cleanSub = activeSub.replace(/[^一-龥a-zA-Z0-9]/g, '');
+            const matchTag = pTags.some(t => {
+              const cleanT = t.replace(/[^一-龥a-zA-Z0-9]/g, '');
+              return cleanT === cleanSub || cleanSub.includes(cleanT) || cleanT.includes(cleanSub);
+            });
+            if (!matchTag) return false;
+          }
+        }
+
+        return true;
       });
 
-      // 🎯 需求 1 & 2：未結單在先、已結單沉底，且依照「新到舊」排序（最新商品排在最前面）
+      // 🎯 多維度排序邏輯 (結單沉底優先，次依所選模式排序)
       filtered.sort((a, b) => {
-        // 1. 已結單商品排序到最後面
+        // 1. 已結單商品一律沉底
         const aExpired = isProductExpired(a) ? 1 : 0;
         const bExpired = isProductExpired(b) ? 1 : 0;
         if (aExpired !== bExpired) {
           return aExpired - bExpired;
         }
 
-        // 2. 顯示順序新到舊 (Newest to Oldest)
-        // 優先從編號提取序號 (如 K2610030002 -> 2610030002，較大者代表較新)
+        if (currentSortMode === 'price_asc') {
+          return (Number(a.price) || 0) - (Number(b.price) || 0);
+        } else if (currentSortMode === 'price_desc') {
+          return (Number(b.price) || 0) - (Number(a.price) || 0);
+        } else if (currentSortMode === 'deadline') {
+          if (a.deadline && b.deadline) return String(a.deadline).localeCompare(String(b.deadline));
+          if (a.deadline) return -1;
+          if (b.deadline) return 1;
+        }
+
+        // 預設 newest：依序號或加入時間新到舊
         const matchA = String(a.id || '').match(/\d+/);
         const matchB = String(b.id || '').match(/\d+/);
         const numA = matchA ? parseInt(matchA[0], 10) : 0;
         const numB = matchB ? parseInt(matchB[0], 10) : 0;
-        if (numB !== numA) {
-          return numB - numA;
-        }
+        if (numB !== numA) return numB - numA;
 
-        // 備用排序：若編號無數字，依試算表原始順序（後加入的排在前面）
         const idxA = a._orderIndex !== undefined ? a._orderIndex : 0;
         const idxB = b._orderIndex !== undefined ? b._orderIndex : 0;
         return idxB - idxA;
       });
 
       const totalItems = filtered.length;
+      updateBreadcrumbPath(totalItems);
       const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1;
 
       // 確保目前頁數在合理區間
@@ -1574,7 +2439,7 @@
       if (currentPage < 1) currentPage = 1;
 
       if (totalItems === 0) {
-        countText.textContent = `共 0 件連線中的商品`;
+        if (countText) countText.textContent = '';
         grid.style.display = 'none';
         if (paginationNav) paginationNav.style.display = 'none';
         noResult.style.display = 'block';
@@ -1584,16 +2449,13 @@
       noResult.style.display = 'none';
       grid.style.display = 'grid';
 
-      // 🎯 需求 2：增加分頁功能，每頁顯示 25 個商品
+      // 🎯 需求：每頁最多顯示 20 個商品
       const startIndex = (currentPage - 1) * PAGE_SIZE;
       const endIndex = Math.min(startIndex + PAGE_SIZE, totalItems);
       const paginatedProducts = filtered.slice(startIndex, endIndex);
 
-      if (totalPages > 1) {
-        countText.textContent = `顯示第 ${startIndex + 1} - ${endIndex} 件，共 ${totalItems} 件 (依最新上架排序，第 ${currentPage} / ${totalPages} 頁)`;
-      } else {
-        countText.textContent = `共 ${totalItems} 件商品 (依最新上架排序)`;
-      }
+      // 依需求移除統計文字
+      if (countText) countText.textContent = '';
 
       paginatedProducts.forEach(prod => {
         const card = document.createElement('a');
@@ -1603,8 +2465,20 @@
         card.href = `product.html?p=${encodeURIComponent(prod.id)}${uidParam}&v=${APP_VER}`;
 
         const imgUrl = getSafeImageUrl(prod.imageUrl);
-        const priceNum = Number(prod.price) || 0;
-        const origPriceNum = Number(prod.originalPrice) || 0;
+        const rawPriceNum = Number(prod.price) || 0;
+        let priceNum = rawPriceNum;
+        let origPriceNum = Number(prod.originalPrice) || 0;
+
+        const isLive = prod.isLiveEvent === true || String(prod.isLiveEvent) === '是' || String(prod.isLiveEvent).toLowerCase() === 'true' || String(prod.supplyMode || prod.category || '').includes('連線');
+        const livePriceNum = Number(prod.livePrice) || 0;
+
+        if (isLive && livePriceNum > 0) {
+          if (!origPriceNum || origPriceNum < rawPriceNum) {
+            origPriceNum = rawPriceNum;
+          }
+          priceNum = livePriceNum;
+        }
+
         const origPriceHtml = (origPriceNum > 0 && origPriceNum > priceNum) 
           ? `<span class="card-original-price">NT$ ${origPriceNum.toLocaleString()}</span>` 
           : '';
@@ -1653,18 +2527,19 @@
           card.style.opacity = '0.75';
         }
 
-        const catRaw = String(prod.category || prod.supplyMode || '').trim();
-        let badgeClass = 'badge-live';
-        let badgeText = '✈️ 親飛連線';
-        if (catRaw.includes('現貨')) {
-          badgeClass = 'badge-instock';
-          badgeText = '⚡ 現貨';
-        } else if (catRaw.includes('預購')) {
-          badgeClass = 'badge-preorder';
-          badgeText = '📦 預購';
-        } else {
+        const catRaw = String(prod.supplyMode || prod.category || '').trim();
+        let badgeClass = 'badge-preorder';
+        let badgeText = '📦 預購';
+        if (isLive) {
+          // ✈️ 親飛連線商品：隱藏預購/現貨標籤，直接顯示親飛連線
           badgeClass = 'badge-live';
           badgeText = '✈️ 親飛連線';
+        } else if (catRaw.includes('現貨')) {
+          badgeClass = 'badge-instock';
+          badgeText = '⚡ 現貨';
+        } else {
+          badgeClass = 'badge-preorder';
+          badgeText = '📦 預購';
         }
 
         if (isThisProdExpired) {
@@ -1682,7 +2557,9 @@
         card.innerHTML = `
           <div class="prod-img-box">
             <img src="${imgUrl}" alt="${prod.name || ''}" loading="lazy" onerror="this.src='https://via.placeholder.com/300'">
-            <span class="card-badge ${badgeClass}">${badgeText}</span>
+            <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
+              <span class="card-badge ${badgeClass}" style="position: static; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">${badgeText}</span>
+            </div>
             ${deadlineBadgeHtml}
           </div>
           <div class="card-body">
@@ -1739,7 +2616,7 @@
             下一頁 ▶
           </button>
         </div>
-        <div class="pagination-info">每頁 25 件 ｜ 第 ${currentPage} / ${totalPages} 頁 (共 ${totalItems} 件)</div>
+        <div class="pagination-info">每頁 20 件 ｜ 第 ${currentPage} / ${totalPages} 頁 (共 ${totalItems} 件)</div>
       `;
 
       nav.innerHTML = html;
@@ -1759,14 +2636,22 @@
       return [1, '...', current - 1, current, current + 1, '...', total];
     }
 
-    // 分頁切換並平滑滾動至商品頂部
+    // 分頁切換並平滑滾動至商品頂部 (精準對齊「📍全部商品 >」下方，預留 12px 舒適間距，淘汰寫死 -80)
     function goToPage(page) {
       currentPage = page;
+      // 🔄 翻頁時立即同步持久化頁碼至 URL Hash 與 sessionStorage，保證重新整理不跳回第一頁
+      syncBuyerCategoryState();
       renderProductList();
       const grid = document.getElementById('productGrid');
       if (grid) {
-        const top = grid.getBoundingClientRect().top + window.pageYOffset - 80;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        const header = document.querySelector('.catalog-header');
+        const stickyNav = document.getElementById('stickyCategoryNav');
+        const headerH = header ? header.offsetHeight : 0;
+        const navH = stickyNav ? stickyNav.offsetHeight : 0;
+        const totalStickyH = headerH + navH;
+        const gridDocTop = grid.getBoundingClientRect().top + window.pageYOffset;
+        const targetScrollTop = Math.max(0, gridDocTop - totalStickyH - 12);
+        window.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
       }
     }
 

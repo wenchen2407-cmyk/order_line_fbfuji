@@ -10,7 +10,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>賣家商品建檔 & 多商品輪播推播中心</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;600;700;800&display=swap"
     rel="stylesheet">
@@ -2187,6 +2187,366 @@
       opacity: 1;
     }
 
+    /* ===== 🏷️ 雙層品類系統與彈窗抽屜 (Style 2 + 行內字典維護) ===== */
+    .selected-tags-display-box {
+      border: 1.5px solid #dbeafe;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+      min-height: 44px;
+      margin-top: 8px;
+    }
+    .selected-tags-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+    .selected-tags-label {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+    .selected-tag-pill-cust {
+      background: #e0f2fe;
+      color: #0284c7;
+      border-radius: 14px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      line-height: 1.2;
+    }
+    .selected-tag-pill-cust .tag-remove-x {
+      color: #0284c7;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .selected-tag-pill-cust .tag-remove-x:hover {
+      color: #ef4444;
+    }
+    .btn-clear-tags-red {
+      color: #ef4444;
+      font-weight: 800;
+      font-size: 13px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 4px 6px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .btn-clear-tags-red:hover {
+      background: #fee2e2;
+    }
+
+    .picker-btn-s2 {
+      width: 100%;
+      padding: 10px 14px;
+      background: #ffffff;
+      border: 1.5px dashed #0284c7;
+      border-radius: 8px;
+      color: #0284c7;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.2s;
+    }
+    .picker-btn-s2:hover {
+      background: #f0f9ff;
+    }
+    .picker-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      /* 🛡️ 核心防遮擋規則：提升至 200000，確保覆蓋在編輯商品彈窗 (z-index: 100000) 之上！ */
+      z-index: 200000 !important;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .picker-modal-content {
+      background: #ffffff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+    .picker-modal-header {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .picker-modal-body {
+      padding: 12px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chip-select-btn {
+      padding: 4px 9px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.1s;
+    }
+    .chip-select-btn:hover {
+      border-color: #0284c7;
+      color: #0284c7;
+    }
+    .chip-select-btn.selected {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+      font-weight: 700;
+    }
+    .create-parent-group {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .create-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 品類字典管理樣式 */
+    .parent-tree-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .parent-tree-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      overflow: hidden;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .parent-tree-item.dragging-parent {
+      opacity: 0.45;
+      transform: scale(0.98);
+      background: #f1f5f9;
+    }
+    .parent-tree-item.parent-drag-over {
+      border: 2px dashed #0284c7 !important;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+    .parent-drag-handle {
+      cursor: grab;
+      user-select: none;
+      font-size: 16px;
+      color: #94a3b8;
+      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s;
+    }
+    .parent-drag-handle:hover {
+      color: #0284c7;
+    }
+    .parent-drag-handle:active {
+      cursor: grabbing;
+    }
+
+    /* 📷 批次拖曳上傳專屬區域 (Drop Zone) */
+    .photo-drop-zone {
+      border: 2px dashed #0284c7;
+      background: #f0f9ff;
+      border-radius: 10px;
+      padding: 16px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .photo-drop-zone:hover, .photo-drop-zone.drag-active {
+      background: #e0f2fe;
+      border-color: #0369a1;
+      transform: scale(1.01);
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.15);
+    }
+    .photo-drop-zone-icon {
+      font-size: 26px;
+      line-height: 1;
+    }
+    .photo-drop-zone-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0284c7;
+    }
+    .photo-drop-zone-desc {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+    .parent-item-header {
+      padding: 8px 12px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .parent-item-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .parent-name-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .btn-icon-action {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      cursor: pointer;
+      color: #475569;
+      transition: all 0.15s;
+    }
+    .btn-icon-action:hover {
+      background: #f1f5f9;
+      color: #0284c7;
+      border-color: #0284c7;
+    }
+    .btn-icon-action.danger:hover {
+      background: #fee2e2;
+      color: #ef4444;
+      border-color: #fca5a5;
+    }
+    .btn-icon-action.success {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    .btn-icon-action.success:hover {
+      background: #0369a1;
+    }
+    .inline-edit-input {
+      padding: 4px 8px;
+      font-size: 12px;
+      border: 1.5px solid #0284c7;
+      border-radius: 6px;
+      outline: none;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 700;
+      font-family: inherit;
+    }
+    .subcat-item-container {
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .subcat-tag-pill {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+    .subcat-edit-btn {
+      color: #0284c7;
+      cursor: pointer;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .subcat-edit-btn:hover {
+      color: #0369a1;
+    }
+    .subcat-del-btn {
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+    }
+    .subcat-del-btn:hover {
+      color: #ef4444;
+    }
+    .btn-add-subcat-inline {
+      border: 1px dashed #0284c7;
+      background: rgba(2, 132, 199, 0.05);
+      color: #0284c7;
+      padding: 3px 10px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
+    }
+    .btn-add-subcat-inline:hover {
+      background: #e0f2fe;
+    }
+
   </style>
 </head>
 
@@ -2307,8 +2667,36 @@
                   支援雙模式即時連動</span>
               </div>
 
-              <!-- 1. 基本資訊與價格 -->
-              <!-- 自訂商品編號 (268px寬與標籤對齊) 與 活動分類標籤 (往左移緊鄰) -->
+              <!-- 1. 🏷️ 所屬商品品類 (核心主幹，置頂優先) -->
+              <div class="form-group" style="background:#f8fafc; border:1.5px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <label class="form-label" style="margin-bottom:0; font-weight:800; color:#0f172a;">
+                    <span>🏷️ 所屬商品品類 (彈窗抽屜選擇) *</span>
+                  </label>
+                  <span style="font-size:11px; color:#0284c7; font-weight:700;">點擊開啟彈窗選擇次分類</span>
+                </div>
+
+                <!-- 彈窗觸發按鈕 -->
+                <button type="button" class="picker-btn-s2" onclick="openCategoryModal('create')">
+                  <span>📂 點擊選擇商品次分類...</span>
+                  <span style="font-size:11px; color:#64748b;" id="createPickerBtnCount">已選 0 項 ▾</span>
+                </button>
+
+                <!-- 已勾選次分類即時顯示框 -->
+                <div class="selected-tags-display-box" id="custSelectedTagsBox" style="margin-top:8px;">
+                  <div class="selected-tags-left">
+                    <span class="selected-tags-label">已勾選次分類：</span>
+                    <div id="custSelectedTagsList" style="display:inline-flex; flex-wrap:wrap; gap:6px;">
+                      <!-- JS 注入淺藍底膠囊 -->
+                    </div>
+                  </div>
+                  <button type="button" class="btn-clear-tags-red" onclick="clearCreateSelectedTags()">
+                    清空已選
+                  </button>
+                </div>
+              </div>
+
+              <!-- 2. 商品編號與出貨庫存 (純淨雙軌：現貨 & 預購) -->
               <div style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px;">
                 <div style="flex: 0 0 auto; width: 268px; max-width: 100%;">
                   <label class="form-label" style="white-space: nowrap;">自訂商品編號 (選填，留空自動跳號)</label>
@@ -2316,16 +2704,14 @@
                     style="width: 100%;">
                 </div>
                 <div style="flex: 1 1 auto; min-width: 0;">
-                  <label class="form-label">供應模式 (三軌模式) *</label>
-                  <div class="category-pills-row">
-                    <button type="button" class="cat-pill-btn active" data-cat="✈️ 親飛連線"
-                      onclick="selectCreateCategory(this, '✈️ 親飛連線')">✈️ 親飛連線</button>
-                    <button type="button" class="cat-pill-btn" data-cat="⚡ 現貨"
+                  <label class="form-label">📦 出貨與庫存 *</label>
+                  <div class="category-pills-row" id="createSupplyModePills">
+                    <button type="button" class="cat-pill-btn active" data-cat="⚡ 現貨"
                       onclick="selectCreateCategory(this, '⚡ 現貨')">⚡ 現貨</button>
                     <button type="button" class="cat-pill-btn" data-cat="📦 預購"
                       onclick="selectCreateCategory(this, '📦 預購')">📦 預購</button>
                   </div>
-                  <input type="hidden" id="newProdCategory" value="✈️ 親飛連線">
+                  <input type="hidden" id="newProdCategory" value="⚡ 現貨">
                 </div>
               </div>
 
@@ -2629,37 +3015,53 @@
                 </div>
               </div>
 
-              <!-- 4. ⏰ 指定收單截止時間 (單一整合選單) -->
+              <!-- 4. ✈️ 親飛連線活動專案 (獨立個體，支援連線特惠價與倒數結單) -->
               <div class="form-group"
-                style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                  <div
-                    style="font-size: 13.5px; font-weight: 800; color: #92400e; display: flex; align-items: center; gap: 4px;">
-                    <span>⏰ 指定收單截止時間</span>
-                    <span style="font-size: 11.5px; font-weight: normal; color: #b45309;">(選填，留空依全站)</span>
-                  </div>
-                  <button type="button" onclick="clearDeadlineCombined()"
-                    style="background: none; border: none; color: #b91c1c; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: underline; padding: 2px;">✕
-                    清空</button>
+                style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 14px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <label style="display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-weight: 800; font-size: 14px; color: #92400e;">
+                    <input type="checkbox" id="newProdIsLiveEvent" onchange="toggleCreateLiveEvent(this.checked)"
+                      style="width: 18px; height: 18px; accent-color: #d97706; cursor: pointer;">
+                    <span>✈️ 加入親飛連線</span>
+                  </label>
+                  <span style="font-size: 11.5px; color: #b45309; font-weight: 700;">連線檔期專屬活動</span>
                 </div>
 
-                <div style="position: relative; display: flex; align-items: center;">
-                  <input type="text" id="newProdDeadline" class="input-text"
-                    style="font-size: 14.5px; font-weight: 800; padding: 9px 44px 9px 12px; background: #ffffff; border-radius: 10px; font-family: monospace; color: #1e293b; width: 100%; border: 1.5px solid #cbd5e1;"
-                    placeholder="例：2026/11/30 15:30 或 2026-11-30 15:30" value=""
-                    oninput="handleManualCombinedInput(this.value)">
-                  <div
-                    style="position: absolute; right: 4px; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;"
-                    title="點擊打開單一日曆+時間選單">
-                    <span style="font-size: 17px; pointer-events: none;">📅</span>
-                    <input type="datetime-local" id="nativeDateTimeInput"
-                      style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; -webkit-appearance: none;"
-                      onchange="handleNativeCombinedChange(this.value)">
+                <div id="createLiveEventExpandBox" style="display: none; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #fde68a;">
+                  <div class="row-2" style="margin-bottom: 8px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 12.5px; color: #92400e; font-weight: 700;">⏰ 連線結單時間</label>
+                      <div style="position: relative; display: flex; align-items: center;">
+                        <input type="text" id="newProdDeadline" class="input-text"
+                          style="font-size: 14px; font-weight: 800; padding: 8px 40px 8px 10px; background: #ffffff; border-radius: 8px; font-family: monospace; color: #1e293b; width: 100%; border: 1.5px solid #cbd5e1;"
+                          placeholder="例：2026/11/30 15:30" value=""
+                          oninput="handleManualCombinedInput(this.value)">
+                        <div
+                          style="position: absolute; right: 4px; width: 32px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fef3c7; border-radius: 6px; border: 1px solid #fde68a;"
+                          title="點擊打開小日曆選單"
+                          onclick="openCustomDateTimePicker('newProdDeadline')">
+                          <span style="font-size: 16px; pointer-events: none;">📅</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 12.5px; color: #92400e; font-weight: 700;">✈️ 連線價 (選填)</label>
+                      <input type="number" id="newProdLivePrice" class="input-text"
+                        style="font-size: 14px; font-weight: 800; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff;"
+                        placeholder="選填：連線促銷價 (留空沿用原售價)" oninput="updateCreateLivePreview()">
+                    </div>
                   </div>
-                </div>
-                <div id="deadlineHintText"
-                  style="font-size: 11.5px; color: #92400e; margin-top: 6px; font-weight: 700;">
-                  💡 留空將自動採用「全站統一結單時間」
+
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+                    <span style="font-size: 11px; color: #92400e; font-weight: 700;">快捷結單：</span>
+                    <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setPresetDeadlineQuick(0, 23, 59, '本日 23:59')">本日 23:59</button>
+                    <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setPresetDeadlineQuick(1, 12, 0, '明日中午')">明日 12:00</button>
+                    <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setPresetDeadlineQuick(1, 23, 59, '明日 23:59')">明日 23:59</button>
+                    <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setPresetDeadlineQuick(3, 23, 59, '3天後')">3天後</button>
+                    <button type="button" onclick="clearDeadlineCombined()"
+                      style="background: none; border: none; color: #b91c1c; font-size: 11.5px; font-weight: 700; cursor: pointer; text-decoration: underline;">✕ 清空</button>
+                  </div>
                 </div>
               </div>
 
@@ -2673,12 +3075,13 @@
                     卡片封面主圖</span>
                 </label>
 
-                <!-- 方式一：附件直接上傳 (多選) -->
+                <!-- 方式一：附件直接上傳 (多選 & 批次拖曳) -->
                 <div style="margin-bottom: 10px;">
-                  <label for="fileUploadInput"
-                    style="display: inline-flex; align-items: center; gap: 6px; background: #e0f2fe; color: #0369a1; border: 1px dashed #0284c7; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;">
-                    <span>📁 點此選擇照片上傳 (可多選檔案)</span>
-                  </label>
+                  <div class="photo-drop-zone" id="photoDropZone" onclick="document.getElementById('fileUploadInput').click()">
+                    <div class="photo-drop-zone-icon">📷</div>
+                    <div class="photo-drop-zone-title">點擊選擇 或 將多張照片直接拖曳至此處批次上傳</div>
+                    <div class="photo-drop-zone-desc">支援 JPG, PNG, WEBP 等多檔同時拖曳上傳</div>
+                  </div>
                   <input type="file" id="fileUploadInput" multiple accept="image/*" style="display: none;"
                     onchange="handleLocalFilesSelected()">
                   <span id="uploadStatusText" style="font-size: 12px; color: #64748b; margin-left: 8px;"></span>
@@ -2776,11 +3179,18 @@
               <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">支援線上修改完整欄位、切換上下架、批次更新分類與最後更新時間，完全不需開啟
                 Google 試算表！</p>
             </div>
-            <button type="button"
-              style="font-size: 12.5px; color: var(--primary-dark); background: #f0fdf4; border: 1px solid #bbf7d0; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"
-              onclick="loadManageProducts(true)">
-              <span>🔄 重新整理商品清單</span>
-            </button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button"
+                style="font-size: 12.5px; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"
+                onclick="openCategoryManagerModal()">
+                <span>🏷️ 分類管理</span>
+              </button>
+              <button type="button"
+                style="font-size: 12.5px; color: var(--primary-dark); background: #f0fdf4; border: 1px solid #bbf7d0; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"
+                onclick="loadManageProducts(true)">
+                <span>🔄 重新整理商品清單</span>
+              </button>
+            </div>
           </div>
 
           <!-- 🛡️ 安全隱私保護提示（非管理者時顯示） -->
@@ -2827,14 +3237,34 @@
                 style="display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; font-size: 14px; cursor: pointer; padding: 4px; line-height: 1;">✕</button>
             </div>
             <div class="manage-filter-col"
-              style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; width: 100%; justify-content: space-between;">
+              style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 2 1 auto; min-width: 0; width: 100%; justify-content: flex-start;">
+              <!-- 1. 🏷️ 所屬商品品類 -->
               <select id="manageCategoryFilter" class="input-text"
-                style="flex: 1; min-width: 0; max-width: 100%; font-size: 13px; padding: 8px 12px;"
+                style="flex: 1 1 140px; min-width: 130px; font-size: 12.5px; padding: 7px 10px; border-radius: 8px;"
                 onchange="handleManageSearch()">
-                <option value="">全部活動分類</option>
+                <option value="">🏷️ 全部商品品類</option>
               </select>
+
+              <!-- 2. 📦 出貨與庫存 (雙軌) -->
+              <select id="manageSupplyModeFilter" class="input-text"
+                style="flex: 1 1 110px; min-width: 100px; font-size: 12.5px; padding: 7px 10px; border-radius: 8px;"
+                onchange="handleManageSearch()">
+                <option value="">📦 出貨與庫存 (全部)</option>
+                <option value="mode:⚡ 現貨">⚡ 現貨</option>
+                <option value="mode:📦 預購">📦 預購</option>
+              </select>
+
+              <!-- 3. ✈️ 連線狀態 (親飛連線專案) -->
+              <select id="manageLiveFilter" class="input-text"
+                style="flex: 1 1 110px; min-width: 100px; font-size: 12.5px; padding: 7px 10px; border-radius: 8px;"
+                onchange="handleManageSearch()">
+                <option value="">✈️ 連線狀態 (全部)</option>
+                <option value="live:yes">✈️ 僅看親飛連線款</option>
+                <option value="live:no">⚪️ 僅看一般款 (非連線)</option>
+              </select>
+
               <div id="manageResultCountText"
-                style="font-size: 12px; color: var(--text-muted); font-weight: 700; white-space: nowrap;"></div>
+                style="font-size: 12px; color: var(--text-muted); font-weight: 700; white-space: nowrap; margin-left: auto;"></div>
             </div>
           </div>
 
@@ -2861,8 +3291,14 @@
               <button type="button" class="btn-batch btn-batch-gray" onclick="batchUpdateStatus('已下架')">
                 <span>⚪️ 批次下架</span>
               </button>
+              <button type="button" class="btn-batch" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #fff;" onclick="openBatchSupplyModeModal()">
+                <span>📦 批次出貨庫存</span>
+              </button>
               <button type="button" class="btn-batch btn-batch-blue" onclick="openBatchCategoryModal()">
                 <span>🏷️ 批次修改分類</span>
+              </button>
+              <button type="button" class="btn-batch" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff;" onclick="openBatchLiveEventModal()">
+                <span>✈️ 批次親飛連線</span>
               </button>
               <button type="button"
                 style="background: none; border: none; color: #94a3b8; font-size: 12px; cursor: pointer; text-decoration: underline;"
@@ -3292,6 +3728,81 @@
 
   </div>
 
+  <!-- ================= 🏷️ 雙層品類彈窗抽屜 (Modal Picker - 新增/編輯共用) ================= -->
+  <div id="categoryPickerModalOverlay" class="picker-modal-overlay" style="display:none;" onclick="cancelCategoryModal()">
+    <div class="picker-modal-content" onclick="event.stopPropagation()">
+      <!-- 彈窗 Header: 右上角包含「清空」與「✕」 -->
+      <div class="picker-modal-header">
+        <span style="font-weight:800; font-size:14px; color:#0f172a;" id="categoryPickerModalTitle">🏷️ 勾選商品次分類</span>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button type="button" onclick="clearModalTempTags()" style="border:none; background:none; color:#ef4444; font-size:12.5px; cursor:pointer; font-weight:800;">
+            清空
+          </button>
+          <button type="button" onclick="cancelCategoryModal()" style="border:none; background:none; font-size:18px; color:#64748b; cursor:pointer; line-height:1;">✕</button>
+        </div>
+      </div>
+
+      <!-- 彈窗 Body: 依據母分類分組呈現可勾選按鈕 -->
+      <div class="picker-modal-body" id="categoryPickerModalBody">
+        <!-- JS 動態渲染母分類與次分類 Chip 按鈕 -->
+      </div>
+
+      <!-- 彈窗 Footer: 取消 與 完成 按鈕 -->
+      <div style="padding:10px 16px; background:#f8fafc; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-card-action" onclick="cancelCategoryModal()">取消</button>
+        <button type="button" class="btn-card-action" style="background:#0284c7; color:#fff; border-color:#0284c7;" onclick="applyCategoryModal()">
+          完成選擇 (<span id="modalSelectedCountBadge">0</span>)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 🏷️ 分類管理彈跳視窗 (Modal Manager - 拖曳排序母分類、編修與一次性儲存) ================= -->
+  <div id="categoryManagerModalOverlay" class="picker-modal-overlay" style="display:none;" onclick="cancelCategoryManagerModal()">
+    <div class="picker-modal-content" style="max-width:580px; max-height:85vh;" onclick="event.stopPropagation()">
+      <div class="picker-modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-weight:800; font-size:15px; color:#0f172a;">🏷️ 分類管理</span>
+          <span style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:2px 7px; border-radius:4px; font-weight:700;">拖曳手柄排序 • 一次性儲存</span>
+        </div>
+        <button type="button" onclick="cancelCategoryManagerModal()" style="border:none; background:none; font-size:18px; color:#64748b; cursor:pointer; line-height:1;">✕</button>
+      </div>
+
+      <div class="picker-modal-body" style="padding:14px 18px; overflow-y:auto;">
+        <div style="font-size:12px; color:#64748b; line-height:1.5; margin-bottom:12px; background:#f8fafc; padding:8px 12px; border-radius:8px; border:1px solid #e2e8f0;">
+          💡 <b>母分類拖曳排序</b>：點擊並按住左側 <b>⠿ 手柄</b> 即可上下拖曳變更大類先後順序；點擊 ✏️ 可直接在框內修改名稱。<br>
+          💡 <b>次分類編修</b>：點擊 ➕ 可新增次類，點擊 ✏️ 或 🗑️ 編輯/刪除。所有變更均為暫存，點擊下方<b>「💾 儲存分類設定」</b>即一次性同步寫入試算表！
+        </div>
+
+        <!-- 建立新母分類 (單一輸入框) -->
+        <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <label style="font-size:12px; font-weight:700; color:#334155; margin-bottom:6px; display:block;">
+            ➕ 建立新母分類 (一級大類)
+          </label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="newParentUnifiedInput" class="input-text" placeholder="請輸入母分類 (可包含Emoji，如 💄 美妝保養、👗 日韓服飾 或純文字)..." style="flex:1;">
+            <button type="button" class="btn-card-action" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;" onclick="addNewParentCategory()">
+              ➕ 建立大類
+            </button>
+          </div>
+        </div>
+
+        <!-- 雙層階層列表 (母分類支援拖曳手柄排序) -->
+        <div class="parent-tree-list" id="parentTreeList">
+          <!-- JS 動態注入大類與次類 -->
+        </div>
+      </div>
+
+      <!-- 彈窗 Footer: 取消 與 一次性儲存 按鈕 -->
+      <div style="padding:12px 18px; background:#f8fafc; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn-card-action" onclick="cancelCategoryManagerModal()">✕ 取消</button>
+        <button type="button" class="btn-action btn-secondary" style="margin:0; width:auto; padding:8px 22px;" id="btnSaveCategoryManager" onclick="saveCategoryManagerModal()">
+          <span>💾 儲存分類設定 (一次性寫入)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= ✏️ 編輯商品完整資料彈出視窗 (Modal Drawer) ================= -->
   <div id="editProductModal" class="edit-modal-overlay">
     <div class="edit-modal-container">
@@ -3315,15 +3826,44 @@
       <div class="edit-modal-body">
         <input type="hidden" id="editProdId">
 
+        <!-- 1. 🏷️ 所屬商品品類 (核心主幹，置頂優先) -->
+        <div class="form-group" style="background:#f8fafc; border:1.5px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="form-label" style="margin-bottom:0; font-weight:800; color:#0f172a;">
+              <span>🏷️ 所屬商品品類 (彈窗抽屜選擇) *</span>
+            </label>
+            <span style="font-size:11px; color:#0284c7; font-weight:700;">點擊開啟彈窗選擇次分類</span>
+          </div>
+
+          <!-- 彈窗觸發按鈕 -->
+          <button type="button" class="picker-btn-s2" onclick="openCategoryModal('edit')">
+            <span>📂 點擊選擇商品次分類...</span>
+            <span style="font-size:11px; color:#64748b;" id="editPickerBtnCount">已選 0 項 ▾</span>
+          </button>
+
+          <!-- 已勾選次分類即時顯示框 -->
+          <div class="selected-tags-display-box" id="custEditSelectedTagsBox" style="margin-top:8px;">
+            <div class="selected-tags-left">
+              <span class="selected-tags-label">已勾選次分類：</span>
+              <div id="custEditSelectedTagsList" style="display:inline-flex; flex-wrap:wrap; gap:6px;">
+                <!-- JS 注入淺藍底膠囊 -->
+              </div>
+            </div>
+            <button type="button" class="btn-clear-tags-red" onclick="clearEditSelectedTags()">
+              清空已選
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 出貨庫存 (純淨雙軌) 與 上下架狀態 -->
         <div class="row-2">
           <div class="form-group">
-            <label class="form-label">供應模式 (三軌模式) *</label>
+            <label class="form-label">📦 出貨與庫存 *</label>
             <div class="category-pills-row" id="editCategoryPillsRow">
-              <button type="button" class="cat-pill-btn active" data-mode="✈️ 親飛連線" onclick="selectEditCategory(this, '✈️ 親飛連線')">✈️ 親飛連線</button>
-              <button type="button" class="cat-pill-btn" data-mode="⚡ 現貨" onclick="selectEditCategory(this, '⚡ 現貨')">⚡ 現貨</button>
+              <button type="button" class="cat-pill-btn active" data-mode="⚡ 現貨" onclick="selectEditCategory(this, '⚡ 現貨')">⚡ 現貨</button>
               <button type="button" class="cat-pill-btn" data-mode="📦 預購" onclick="selectEditCategory(this, '📦 預購')">📦 預購</button>
             </div>
-            <input type="hidden" id="editProdCategory" value="✈️ 親飛連線">
+            <input type="hidden" id="editProdCategory" value="⚡ 現貨">
           </div>
           <div class="form-group">
             <label class="form-label">商品上下架狀態 *</label>
@@ -3627,34 +4167,52 @@
         </div>
 
         <!-- ⏰ 指定收單截止時間 (單一整合選單 + 雙向同步) -->
+        <!-- ✈️ 親飛連線活動專案 (獨立個體，支援連線特惠價與倒數結單) -->
         <div class="form-group"
-          style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <div
-              style="font-weight: 800; font-size: 13.5px; color: #92400e; display: flex; align-items: center; gap: 4px;">
-              <span>⏰ 指定收單截止時間</span>
-              <span style="font-size: 12px; font-weight: normal; color: #b45309;">(選填，留空依全站)</span>
-            </div>
-            <button type="button" onclick="clearEditDeadlineCombined()"
-              style="background: none; border: none; color: #b91c1c; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: underline; padding: 2px;">✕
-              清空</button>
+          style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 14px; margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label style="display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-weight: 800; font-size: 14px; color: #92400e;">
+              <input type="checkbox" id="editProdIsLiveEvent" onchange="toggleEditLiveEvent(this.checked)"
+                style="width: 18px; height: 18px; accent-color: #d97706; cursor: pointer;">
+              <span>✈️ 加入親飛連線</span>
+            </label>
+            <span style="font-size: 11.5px; color: #b45309; font-weight: 700;">連線檔期專屬活動</span>
           </div>
 
-          <div style="position: relative; display: flex; align-items: center;">
-            <input type="text" id="editProdDeadline" class="input-text"
-              style="font-size: 14.5px; font-weight: 800; padding: 9px 44px 9px 12px; background: #ffffff; border-radius: 10px; font-family: monospace; color: #1e293b; width: 100%; border: 1.5px solid #cbd5e1;"
-              placeholder="例：2026/11/30 15:30 或 2026-11-30 15:30" oninput="handleEditManualCombinedInput(this.value)">
-            <div
-              style="position: absolute; right: 4px; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fef3c7; border-radius: 8px; border: 1px solid #fde68a;"
-              title="點擊打開單一日曆+時間選單">
-              <span style="font-size: 17px; pointer-events: none;">📅</span>
-              <input type="datetime-local" id="editNativeDateTimeInput"
-                style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; -webkit-appearance: none;"
-                onchange="handleEditNativeCombinedChange(this.value)">
+          <div id="editLiveEventExpandBox" style="display: none; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #fde68a;">
+            <div class="row-2" style="margin-bottom: 8px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" style="font-size: 12.5px; color: #92400e; font-weight: 700;">⏰ 連線結單時間</label>
+                <div style="position: relative; display: flex; align-items: center;">
+                  <input type="text" id="editProdDeadline" class="input-text"
+                    style="font-size: 14px; font-weight: 800; padding: 8px 40px 8px 10px; background: #ffffff; border-radius: 8px; font-family: monospace; color: #1e293b; width: 100%; border: 1.5px solid #cbd5e1;"
+                    placeholder="例：2026/11/30 15:30" oninput="handleEditManualCombinedInput(this.value)">
+                  <div
+                    style="position: absolute; right: 4px; width: 32px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fef3c7; border-radius: 6px; border: 1px solid #fde68a;"
+                    title="點擊打開小日曆選單"
+                    onclick="openCustomDateTimePicker('editProdDeadline')">
+                    <span style="font-size: 16px; pointer-events: none;">📅</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" style="font-size: 12.5px; color: #92400e; font-weight: 700;">✈️ 連線價 (選填)</label>
+                <input type="number" id="editProdLivePrice" class="input-text"
+                  style="font-size: 14px; font-weight: 800; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff;"
+                  placeholder="選填：連線促銷價 (留空沿用原售價)">
+              </div>
             </div>
-          </div>
-          <div id="editDeadlineHintText" style="font-size: 11.5px; color: #92400e; margin-top: 5px; font-weight: 700;">
-            💡 留空將自動採用「全站統一結單時間」
+
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+              <span style="font-size: 11px; color: #92400e; font-weight: 700;">快捷結單：</span>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setEditPresetDeadlineQuick(0, 23, 59, '本日 23:59')">本日 23:59</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setEditPresetDeadlineQuick(1, 12, 0, '明日中午')">明日 12:00</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setEditPresetDeadlineQuick(1, 23, 59, '明日 23:59')">明日 23:59</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setEditPresetDeadlineQuick(3, 23, 59, '3天後')">3天後</button>
+              <button type="button" onclick="clearEditDeadlineCombined()"
+                style="background: none; border: none; color: #b91c1c; font-size: 11.5px; font-weight: 700; cursor: pointer; text-decoration: underline;">✕ 清空</button>
+            </div>
           </div>
         </div>
 
@@ -3667,12 +4225,13 @@
             <span style="font-size: 11.5px; color: var(--text-muted); font-weight: normal;">第 1 張為封面主圖，支援拖曳或滑動排序</span>
           </label>
 
-          <!-- 方式一：照片上傳 -->
+          <!-- 方式一：照片上傳 (批次拖曳 & 點選) -->
           <div style="margin-bottom: 10px;">
-            <label for="editFileUploadInput"
-              style="display: inline-flex; align-items: center; gap: 6px; background: #e0f2fe; color: #0369a1; border: 1px dashed #0284c7; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
-              <span>📁 追加上傳照片 (Google Drive 自動託管)</span>
-            </label>
+            <div class="photo-drop-zone" id="editPhotoDropZone" onclick="document.getElementById('editFileUploadInput').click()">
+              <div class="photo-drop-zone-icon">📷</div>
+              <div class="photo-drop-zone-title">點擊選擇 或 將多張照片直接拖曳至此處追加批次上傳</div>
+              <div class="photo-drop-zone-desc">Google Drive 自動託管，支援多張檔案同時拖曳</div>
+            </div>
             <input type="file" id="editFileUploadInput" multiple accept="image/*" style="display: none;"
               onchange="handleEditLocalFilesSelected()">
             <span id="editUploadStatusText" style="font-size: 12px; color: #64748b; margin-left: 8px;"></span>
@@ -3712,32 +4271,104 @@
     </div>
   </div>
 
+  <!-- ================= 📦 批次修改出貨與庫存視窗 (Modal) ================= -->
+  <div id="batchSupplyModeModal" class="edit-modal-overlay">
+    <div class="edit-modal-container" style="max-width: 480px;">
+      <div class="edit-modal-header">
+        <div style="font-weight: 800; font-size: 15px;">📦 批次修改出貨與庫存 (Col C)</div>
+        <button type="button" onclick="closeBatchSupplyModeModal()"
+          style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; line-height: 1;">✕</button>
+      </div>
+      <div class="edit-modal-body" style="padding: 16px 20px;">
+        <p style="font-size: 13px; color: #475569; margin-bottom: 14px;">
+          即將為已選取的 <b id="batchSupplyModeCount" style="color: var(--accent);">0</b> 件商品批次變更出貨與庫存模式：
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">選擇出貨與庫存狀態 (純淨雙軌) *</label>
+          <div style="display: flex; gap: 10px;" id="batchSupplyModeOptions">
+            <button type="button" class="cat-pill-btn active" style="flex: 1; padding: 10px;" onclick="selectBatchSupplyModeOption(this, '⚡ 現貨')">
+              ⚡ 現貨
+            </button>
+            <button type="button" class="cat-pill-btn" style="flex: 1; padding: 10px;" onclick="selectBatchSupplyModeOption(this, '📦 預購')">
+              📦 預購
+            </button>
+          </div>
+          <input type="hidden" id="batchTargetSupplyModeInput" value="⚡ 現貨">
+        </div>
+
+        <div style="font-size: 11.5px; color: #64748b; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-top: 12px; line-height: 1.5;">
+          💡 <b>更新說明</b>：確認套用後將批次更新試算表第 3 欄 (Col C 出貨與庫存)，買家大廳卡片狀態將同步更新。
+        </div>
+      </div>
+      <div class="edit-modal-footer">
+        <button type="button" class="btn-card-action" onclick="closeBatchSupplyModeModal()">取消</button>
+        <button type="button" class="btn-action btn-secondary" id="btnConfirmBatchSupplyMode"
+          style="margin: 0; width: auto; padding: 8px 18px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);" onclick="confirmBatchSupplyModeUpdate()">
+          <span>確認套用出貨與庫存</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= 🏷️ 批次修改商品分類視窗 (Modal) ================= -->
   <div id="batchCategoryModal" class="edit-modal-overlay">
-    <div class="edit-modal-container" style="max-width: 480px;">
+    <div class="edit-modal-container" style="max-width: 520px;">
       <div class="edit-modal-header">
         <div style="font-weight: 800; font-size: 15px;">🏷️ 批次修改商品分類標籤</div>
         <button type="button" onclick="closeBatchCategoryModal()"
           style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; line-height: 1;">✕</button>
       </div>
       <div class="edit-modal-body" style="padding: 16px 20px;">
-        <p style="font-size: 13px; color: #475569; margin-bottom: 12px;">
-          即將為已選取的 <b id="batchCategoryCount" style="color: var(--accent);">0</b> 件商品設定新的活動分類標籤：
+        <p style="font-size: 13px; color: #475569; margin-bottom: 10px;">
+          即將為已選取的 <b id="batchCategoryCount" style="color: var(--accent);">0</b> 件商品設定所屬品類次分類：
         </p>
 
-        <div class="form-group">
-          <label class="form-label">活動分類標籤名稱 *</label>
-          <input type="text" id="batchNewCategoryInput" class="input-text" placeholder="例：2026.11月連線、日本限定好物">
+        <!-- 智慧共有標籤提示 -->
+        <div id="batchCategorySmartHint" style="display:none; font-size:12px; padding:8px 12px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; margin-bottom:12px;"></div>
+
+        <!-- 套用方式切換 (覆蓋取代 vs 額外追加) -->
+        <div style="display:flex; gap:14px; margin-bottom:12px; padding:10px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; align-items:center;">
+          <span style="font-size:12px; font-weight:800; color:#334155;">套用方式：</span>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; font-weight:700; color:#b91c1c;">
+            <input type="radio" name="batchCategoryMode" value="replace" checked style="accent-color:#b91c1c;">
+            <span>🔴 覆蓋取代 (整批換成新分類)</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; font-weight:700; color:#059669;">
+            <input type="radio" name="batchCategoryMode" value="append" style="accent-color:#059669;">
+            <span>🟢 額外追加 (保留原分類並合併)</span>
+          </label>
         </div>
 
-        <div style="margin-top: 10px;">
-          <div style="font-size: 11.5px; color: #64748b; font-weight: 700; margin-bottom: 6px;">⚡ 點擊快速套用常用分類：</div>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="batchCategoryQuickChips">
-            <button type="button" class="btn-time-preset" onclick="setBatchCategoryPreset('預購')">預購</button>
-            <button type="button" class="btn-time-preset" onclick="setBatchCategoryPreset('現貨')">現貨</button>
-            <button type="button" class="btn-time-preset" onclick="setBatchCategoryPreset('親飛連線')">親飛連線</button>
-            <button type="button" class="btn-time-preset" onclick="setBatchCategoryPreset('每週採購')">每週採購</button>
+        <!-- 🏷️ 所屬商品品類 (彈窗抽屜選擇) -->
+        <div class="form-group" style="background:#f8fafc; border:1.5px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="form-label" style="margin-bottom:0; font-weight:800; color:#0f172a;">
+              <span>🏷️ 所屬商品品類 (彈窗抽屜選擇) *</span>
+            </label>
+            <span style="font-size:11px; color:#0284c7; font-weight:700;">點擊開啟彈窗選擇次分類</span>
           </div>
+
+          <!-- 彈窗觸發按鈕 -->
+          <button type="button" class="picker-btn-s2" onclick="openCategoryModal('batch')">
+            <span>📂 點擊選擇商品次分類...</span>
+            <span style="font-size:11px; color:#64748b;" id="batchPickerBtnCount">已選 0 項 ▾</span>
+          </button>
+
+          <!-- 已勾選次分類即時顯示框 -->
+          <div class="selected-tags-display-box" id="custBatchSelectedTagsBox" style="margin-top:8px;">
+            <div class="selected-tags-left">
+              <span class="selected-tags-label">已勾選次分類：</span>
+              <div id="custBatchSelectedTagsList" style="display:inline-flex; flex-wrap:wrap; gap:6px;">
+                <span class="no-tags-tip">(尚未選擇次分類)</span>
+              </div>
+            </div>
+            <button type="button" class="btn-clear-tags" onclick="clearBatchSelectedTags()">清空已選</button>
+          </div>
+        </div>
+
+        <div style="font-size: 11.5px; color: #64748b; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-top: 12px; line-height: 1.5;">
+          💡 <b>更新說明</b>：確認套用後將批次更新試算表第 23 欄 (Col W 分類)，買家大廳篩選與商品清單將同步更新。
         </div>
       </div>
       <div class="edit-modal-footer">
@@ -3750,19 +4381,142 @@
     </div>
   </div>
 
+  <!-- ================= ✈️ 批次親飛連線專案視窗 (Modal) ================= -->
+  <div id="batchLiveEventModal" class="edit-modal-overlay">
+    <div class="edit-modal-container" style="max-width: 500px;">
+      <div class="edit-modal-header" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);">
+        <div style="font-weight: 800; font-size: 15px; color: #92400e;">✈️ 批次親飛連線設定</div>
+        <button type="button" onclick="closeBatchLiveEventModal()"
+          style="background: none; border: none; color: #92400e; font-size: 20px; cursor: pointer; line-height: 1;">✕</button>
+      </div>
+      <div class="edit-modal-body" style="padding: 16px 20px;">
+        <p style="font-size: 13px; color: #475569; margin-bottom: 12px;">
+          即將為已選取的 <b id="batchLiveEventCount" style="color: #b45309;">0</b> 件商品設定親飛連線活動狀態：
+        </p>
+
+        <div style="margin-bottom: 14px;">
+          <label style="font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 6px; display: block;">連線操作動作 *</label>
+          <div style="display: flex; gap: 10px;">
+            <label style="flex: 1; border: 1.5px solid #d97706; border-radius: 8px; padding: 10px; cursor: pointer; display: flex; align-items: center; gap: 6px; background: #fffbeb;" id="lblJoinLive">
+              <input type="radio" name="batchLiveAction" value="join" checked onchange="toggleBatchLiveAction(this.value)" style="accent-color:#d97706;">
+              <span style="font-weight: 800; color: #b45309; font-size: 13px;">✈️ 整批加入連線</span>
+            </label>
+            <label style="flex: 1; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px; cursor: pointer; display: flex; align-items: center; gap: 6px; background: #fff;" id="lblLeaveLive">
+              <input type="radio" name="batchLiveAction" value="leave" onchange="toggleBatchLiveAction(this.value)" style="accent-color:#64748b;">
+              <span style="font-weight: 800; color: #64748b; font-size: 13px;">⚪️ 整批移出連線</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="batchLiveSettingsBox" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px; margin-bottom: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12.5px; color: #92400e; font-weight: 700;">⏰ 統一連線結單時間 (選填)</label>
+            <div style="position: relative; display: flex; align-items: center;">
+              <input type="text" id="batchLiveDeadline" class="input-text"
+                style="font-size: 14px; font-weight: 800; padding: 8px 40px 8px 10px; background: #ffffff; border-radius: 8px; font-family: monospace; color: #1e293b; width: 100%; border: 1.5px solid #cbd5e1;"
+                placeholder="例：2026/11/30 23:59 (留空維持各自原定時間)"
+                oninput="handleBatchDeadlineInput(this.value)">
+              <div style="position: absolute; right: 4px; width: 32px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fef3c7; border-radius: 6px; border: 1px solid #fde68a;"
+                title="點擊打開小日曆選單"
+                onclick="openCustomDateTimePicker('batchLiveDeadline')">
+                <span style="font-size: 16px; pointer-events: none;">📅</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px;">
+              <span style="font-size: 11px; color: #92400e; font-weight: 700;">快捷結單：</span>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setBatchPresetDeadline(0, 23, 59, '本日 23:59')">本日 23:59</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setBatchPresetDeadline(1, 12, 0, '明日中午')">明日 12:00</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setBatchPresetDeadline(1, 23, 59, '明日 23:59')">明日 23:59</button>
+              <button type="button" class="cat-pill-btn" style="padding: 4px 8px; font-size: 11px;" onclick="setBatchPresetDeadline(3, 23, 59, '3天後')">3天後</button>
+              <button type="button" onclick="clearBatchDeadline()"
+                style="background: none; border: none; color: #b91c1c; font-size: 11.5px; font-weight: 700; cursor: pointer; text-decoration: underline;">✕ 清空</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size: 11.5px; color: #64748b; line-height: 1.5;">
+          💡 <b>說明</b>：加入親飛連線的商品，前台買家大廳將自動在【親飛連線專區】中集中展示，卡片高亮標示連線限定徽章！
+        </div>
+      </div>
+      <div class="edit-modal-footer">
+        <button type="button" class="btn-card-action" onclick="closeBatchLiveEventModal()">取消</button>
+        <button type="button" class="btn-action btn-secondary" id="btnConfirmBatchLiveEvent"
+          style="margin: 0; width: auto; padding: 8px 20px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);" onclick="confirmBatchLiveEventUpdate()">
+          <span>確認套用親飛連線</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 📅 日期時間小日曆選單彈窗 (右下方配置確定按鈕) ================= -->
+  <div id="customDateTimePickerOverlay" class="picker-modal-overlay" style="display:none; z-index:250000 !important;" onclick="closeCustomDateTimePicker()">
+    <div class="picker-modal-content" style="max-width:380px;" onclick="event.stopPropagation()">
+      <div class="picker-modal-header" style="background:#fffbeb; border-bottom:1px solid #fde68a;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:16px;">📅</span>
+          <span style="font-weight:800; font-size:14.5px; color:#92400e;">選擇連線結單時間</span>
+        </div>
+        <button type="button" class="btn-card-action" onclick="closeCustomDateTimePicker()" style="padding:2px 8px; font-size:13px;">✕</button>
+      </div>
+
+      <div class="picker-modal-body" style="padding:16px;">
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">📆 選擇結單日期</label>
+          <input type="date" id="customPickerDate" class="input-text" style="width:100%; font-size:14px; font-weight:700; padding:8px 10px; border-radius:8px; border:1.5px solid #cbd5e1;">
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:4px;">⏰ 選擇結單時分 (24小時制)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="customPickerHour" class="input-text" style="flex:1; font-size:14px; font-weight:700; padding:8px 10px; border-radius:8px; border:1.5px solid #cbd5e1;">
+              <!-- 00 ~ 23 -->
+            </select>
+            <span style="font-weight:900; color:#64748b;">:</span>
+            <select id="customPickerMinute" class="input-text" style="flex:1; font-size:14px; font-weight:700; padding:8px 10px; border-radius:8px; border:1.5px solid #cbd5e1;">
+              <!-- 00, 05, 10, ... 59 -->
+            </select>
+          </div>
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:14px;">
+          <div style="font-size:11px; font-weight:700; color:#64748b; margin-bottom:6px;">快捷時段直接帶入：</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="cat-pill-btn" style="padding:3px 8px; font-size:11px;" onclick="applyCustomPickerPreset(0, 23, 59)">本日 23:59</button>
+            <button type="button" class="cat-pill-btn" style="padding:3px 8px; font-size:11px;" onclick="applyCustomPickerPreset(1, 12, 0)">明日中午</button>
+            <button type="button" class="cat-pill-btn" style="padding:3px 8px; font-size:11px;" onclick="applyCustomPickerPreset(1, 23, 59)">明日 23:59</button>
+            <button type="button" class="cat-pill-btn" style="padding:3px 8px; font-size:11px;" onclick="applyCustomPickerPreset(3, 23, 59)">3天後</button>
+          </div>
+        </div>
+
+        <div style="font-size:12px; color:#b45309; font-weight:700; text-align:center; min-height:18px;" id="customPickerPreviewText">
+          預計時間：--
+        </div>
+      </div>
+
+      <div class="picker-modal-footer" style="padding:10px 16px; background:#f8fafc; border-top:1px solid var(--border); display:flex; justify-content:flex-end; align-items:center; gap:8px;">
+        <button type="button" onclick="clearCustomPickerTarget()" style="margin-right:auto; background:none; border:none; color:#ef4444; font-size:12px; font-weight:700; cursor:pointer; text-decoration:underline;">清空時間</button>
+        <button type="button" class="btn-card-action" onclick="closeCustomDateTimePicker()" style="padding:6px 14px; font-size:13px;">取消</button>
+        <button type="button" id="btnConfirmCustomPicker" onclick="confirmCustomDateTimePicker()"
+          style="padding:6px 18px; font-size:13px; font-weight:800; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:#ffffff; border-radius:8px; border:none; cursor:pointer; box-shadow:0 1px 3px rgba(217,119,6,0.3);">
+          ✓ 確定
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbzHdEBRN4OsqvXECkypDGvt_NHOjlAxet_9KP3LeaBJgzRlt478i-qhwDl7WmxcdGch/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
                          window.location.protocol === 'file:' ||
                          !window.location.hostname;
 
-    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，預設本機連測試庫、線上連正式庫
+    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，本地環境預設 100% 直連獨立測試機
     const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
+    const USE_TEST_ENV = (_envParam === 'test') || (IS_LOCAL_DEV && _envParam !== 'prod');
 
     const APP_VER = '20261118_v1';
     const CONFIG = {
@@ -3783,6 +4537,685 @@
     let currentAdminUserName = '';
     let currentAdminToken = '';
     let isVerifiedAdmin = false;
+
+    // 🏷️ 雙層品類系統全域資料與狀態
+    let categoryData = (function() {
+      try {
+        const cached = localStorage.getItem('ww_category_tree_config');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) { }
+      return [
+        { id: 'cat_all', name: '🌟 全部商品', isSystem: true, subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購'] }
+      ];
+    })();
+    let createSelectedTags = []; // 新增商品已選次類標籤
+    let editSelectedTags = []; // 編輯商品已選次類標籤
+    let batchSelectedTags = []; // 🏷️ 批次修改商品已選次類標籤
+    let modalTargetScope = 'create'; // 當前彈窗目標：'create' | 'edit' | 'batch'
+    let tempCategoryData = []; // 彈窗暫存母分類與次分類配置 (編輯中不影響本機與遠端，儲存時一次性寫入)
+    let tempSelectedTags = []; // 彈窗暫存勾選
+    let inlineEditingParentIdx = null; // 當前正在行內編輯的大類 Index
+    let inlineEditingSub = null; // 當前正在行內編輯的次類 { pIdx, subName }
+    let inlineAddingSubPIdx = null; // 當前正在行內新增次類的大類 Index
+    let draggedParentIdx = null; // 母分類拖曳排序來源 Index
+
+    // 打開分類管理彈跳視窗 (複製資料到暫存區)
+    function openCategoryManagerModal() {
+      // 深度拷貝當前 categoryData 到 tempCategoryData
+      tempCategoryData = JSON.parse(JSON.stringify(categoryData));
+      inlineEditingParentIdx = null;
+      inlineEditingSub = null;
+      inlineAddingSubPIdx = null;
+      draggedParentIdx = null;
+
+      const overlay = document.getElementById('categoryManagerModalOverlay');
+      if (overlay) {
+        overlay.style.display = 'flex';
+        document.body.classList.add('modal-open');
+      }
+      renderParentTreeList();
+    }
+
+    // 取消分類管理彈跳視窗 (捨棄所有暫存變更)
+    function cancelCategoryManagerModal() {
+      const overlay = document.getElementById('categoryManagerModalOverlay');
+      if (overlay) {
+        overlay.style.display = 'none';
+        document.body.classList.remove('modal-open');
+      }
+      tempCategoryData = [];
+      inlineEditingParentIdx = null;
+      inlineEditingSub = null;
+      inlineAddingSubPIdx = null;
+      draggedParentIdx = null;
+      showToast('ℹ️ 已取消分類管理變更');
+    }
+
+    // 一次性儲存分類管理彈跳視窗 (批次套用並同步寫入試算表)
+    async function saveCategoryManagerModal() {
+      const btn = document.getElementById('btnSaveCategoryManager');
+      if (btn) btn.disabled = true;
+
+      try {
+        // 將暫存資料賦值回正式 categoryData
+        categoryData = JSON.parse(JSON.stringify(tempCategoryData));
+
+        // 💾 本地持久化快取 (確保在任何分頁切換或重整時立即可用)
+        try {
+          localStorage.setItem('ww_category_tree_config', JSON.stringify(categoryData));
+        } catch (e) { }
+
+        // 重新渲染介面
+        renderCreateSelectedTagsDisplay();
+        renderEditSelectedTagsDisplay();
+        populateManageCategoryOptions();
+        populateBatchCategoryQuickChips();
+
+        // 同步至後端 Google Sheets
+        await syncCategoryTreeToBackend();
+
+        const overlay = document.getElementById('categoryManagerModalOverlay');
+        if (overlay) {
+          overlay.style.display = 'none';
+          document.body.classList.remove('modal-open');
+        }
+
+        showToast('🎉 分類管理配置已一次性儲存成功！');
+      } catch (err) {
+        console.error('儲存分類管理失敗：', err);
+        showToast('⚠️ 儲存分類失敗，請稍後再試！');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // 解析後端傳入之品類字典配置
+    function initCategoryTreeData(settings) {
+      if (settings && settings.CATEGORY_TREE_CONFIG) {
+        try {
+          const parsed = (typeof settings.CATEGORY_TREE_CONFIG === 'string')
+            ? JSON.parse(settings.CATEGORY_TREE_CONFIG)
+            : settings.CATEGORY_TREE_CONFIG;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            categoryData = parsed;
+            try {
+              localStorage.setItem('ww_category_tree_config', JSON.stringify(categoryData));
+            } catch (e) { }
+          }
+        } catch (e) {
+          console.warn('解析 CATEGORY_TREE_CONFIG 失敗，使用預設值', e);
+        }
+      }
+      renderCreateSelectedTagsDisplay();
+      renderEditSelectedTagsDisplay();
+      renderParentTreeList();
+      populateManageCategoryOptions();
+      populateBatchCategoryQuickChips();
+    }
+
+    // 儲存品類字典變更至後端 Google 試算表
+    async function syncCategoryTreeToBackend() {
+      try {
+        const payload = {
+          action: 'saveCategoryTree',
+          adminUserId: currentAdminUserId,
+          adminToken: currentAdminToken,
+          data: {
+            tree: categoryData
+          }
+        };
+        const res = await fetch(CONFIG.GAS_API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.success) {
+          console.log('✅ 品類字典已同步儲存至試算表');
+        }
+      } catch (err) {
+        console.warn('品類字典儲存失敗：', err);
+      }
+    }
+
+    // 展開/收合品類字典管理面板
+    function toggleDictionaryPanel() {
+      const panel = document.getElementById('dictionaryManagerPanel');
+      if (!panel) return;
+      if (panel.style.display === 'none' || !panel.style.display) {
+        panel.style.display = 'block';
+        renderParentTreeList();
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        panel.style.display = 'none';
+      }
+    }
+
+    // 開啟品類勾選彈窗 (scope: 'create' | 'edit' | 'batch')
+    function openCategoryModal(scope = 'create') {
+      modalTargetScope = scope;
+      let sourceList = [];
+      if (scope === 'create') sourceList = createSelectedTags;
+      else if (scope === 'edit') sourceList = editSelectedTags;
+      else if (scope === 'batch') sourceList = batchSelectedTags;
+
+      tempSelectedTags = [...sourceList];
+      
+      const modal = document.getElementById('categoryPickerModalOverlay');
+      const title = document.getElementById('categoryPickerModalTitle');
+      if (title) {
+        if (scope === 'create') title.textContent = '🏷️ 勾選商品次分類 (新增商品)';
+        else if (scope === 'edit') title.textContent = '🏷️ 勾選商品次分類 (編輯商品)';
+        else if (scope === 'batch') title.textContent = '🏷️ 勾選商品次分類 (批次修改分類)';
+      }
+      renderModalBodyContent();
+      if (modal) modal.style.display = 'flex';
+      document.body.classList.add('modal-open');
+    }
+
+    // 關閉品類彈窗 (取消)
+    function cancelCategoryModal() {
+      const modal = document.getElementById('categoryPickerModalOverlay');
+      if (modal) modal.style.display = 'none';
+      document.body.classList.remove('modal-open');
+    }
+
+    // 完成品類選擇 (套用)
+    function applyCategoryModal() {
+      if (modalTargetScope === 'create') {
+        createSelectedTags = [...tempSelectedTags];
+        renderCreateSelectedTagsDisplay();
+        showToast(`✅ [新增商品] 已勾選 ${createSelectedTags.length} 項次分類`);
+      } else if (modalTargetScope === 'edit') {
+        editSelectedTags = [...tempSelectedTags];
+        renderEditSelectedTagsDisplay();
+        showToast(`✅ [編輯商品] 已勾選 ${editSelectedTags.length} 項次分類`);
+      } else if (modalTargetScope === 'batch') {
+        batchSelectedTags = [...tempSelectedTags];
+        renderBatchSelectedTagsDisplay();
+        showToast(`✅ [批次修改] 已勾選 ${batchSelectedTags.length} 項次分類`);
+      }
+      cancelCategoryModal();
+    }
+
+    // 彈窗右上角清空
+    function clearModalTempTags() {
+      tempSelectedTags = [];
+      renderModalBodyContent();
+    }
+
+    // 彈窗內點選次分類晶片按鈕 (切換選取狀態)
+    function toggleTempTag(tagName) {
+      if (tempSelectedTags.includes(tagName)) {
+        tempSelectedTags = tempSelectedTags.filter(t => t !== tagName);
+      } else {
+        tempSelectedTags.push(tagName);
+      }
+      renderModalBodyContent();
+    }
+
+    // 渲染彈窗內容 (依母分類卡片呈現可勾選按鈕，母分類本身與次分類皆可自由勾選)
+    function renderModalBodyContent() {
+      const bodyEl = document.getElementById('categoryPickerModalBody');
+      const countEl = document.getElementById('modalSelectedCountBadge');
+      if (countEl) countEl.textContent = tempSelectedTags.length;
+      if (!bodyEl) return;
+
+      const nonSysCats = (categoryData || []).filter(c => !c.isSystem);
+
+      if (nonSysCats.length === 0) {
+        // 當使用者尚未建立自訂母分類時，展示系統預設模式標籤，並引導點擊建立分類
+        const sysCat = categoryData.find(c => c.isSystem);
+        const sysSubs = sysCat ? (sysCat.subs || []).filter(s => s !== '全部' && s !== '全部商品') : [];
+
+        bodyEl.innerHTML = `
+          <div style="text-align:center; padding:12px 10px; margin-bottom:12px; background:#f0f9ff; border:1px dashed #0284c7; border-radius:10px;">
+            <div style="font-size:13px; font-weight:800; color:#0369a1; margin-bottom:4px;">💡 目前尚未建立自訂母分類</div>
+            <div style="font-size:11.5px; color:#64748b; margin-bottom:10px;">您可以直接勾選預設供應標籤，或點擊下方按鈕建立專屬商品大類</div>
+            <button type="button" class="btn-card-action" style="background:#0284c7; color:#fff; border:none; padding:6px 14px; font-size:12px; font-weight:700; border-radius:6px; cursor:pointer;" onclick="cancelCategoryModal(); openCategoryManagerModal();">
+              🏷️ 前往「分類管理」新增大類與次類
+            </button>
+          </div>
+          ${sysSubs.length > 0 ? `
+            <div class="create-parent-group">
+              <div class="create-group-title">
+                <span>🌟 預設供應模式標籤</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                ${sysSubs.map(sub => {
+                  const isSelected = tempSelectedTags.includes(sub);
+                  return `
+                    <button type="button" class="chip-select-btn ${isSelected ? 'selected' : ''}" onclick="toggleTempTag('${escapeHtml(sub)}')">
+                      <span>${escapeHtml(sub)}</span>
+                      <span>${isSelected ? '✓' : '+'}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+        return;
+      }
+
+      bodyEl.innerHTML = nonSysCats.map((cat, pIdx) => {
+        const actualSubs = (cat.subs || []).filter(s => s !== '全部' && s !== '全部商品');
+        const isParentSelected = tempSelectedTags.includes(cat.name);
+
+        return `
+          <div class="create-parent-group" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+            <div class="create-group-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px dashed #e2e8f0; padding-bottom:6px;">
+              <span style="font-weight:800; font-size:13px; color:#1e293b;">${escapeHtml(cat.name)}</span>
+              <!-- 母分類本身也可作為分類標籤快速單選/複選 -->
+              <button type="button" class="chip-select-btn ${isParentSelected ? 'selected' : ''}" style="padding:2px 8px; font-size:11px;" onclick="toggleTempTag('${escapeHtml(cat.name)}')">
+                <span>${isParentSelected ? '✓ 已選母大類' : '+ 勾選此大類'}</span>
+              </button>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${actualSubs.length > 0 ? actualSubs.map(sub => {
+                const isSelected = tempSelectedTags.includes(sub);
+                return `
+                  <button type="button" class="chip-select-btn ${isSelected ? 'selected' : ''}" onclick="toggleTempTag('${escapeHtml(sub)}')">
+                    <span>${escapeHtml(sub)}</span>
+                    <span>${isSelected ? '✓' : '+'}</span>
+                  </button>
+                `;
+              }).join('') : `
+                <span style="font-size:11.5px; color:#94a3b8; font-style:italic;">
+                  (此母分類底下尚無次類，可直接勾選上方大類，或至「分類管理」新增次類)
+                </span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 渲染新增商品畫面上符合圖檔樣式之「已勾選次分類」即時顯示框
+    function renderCreateSelectedTagsDisplay() {
+      const listEl = document.getElementById('custSelectedTagsList');
+      const countEl = document.getElementById('createPickerBtnCount');
+      if (countEl) {
+        countEl.textContent = `已選 ${createSelectedTags.length} 項 ▾`;
+      }
+      if (!listEl) return;
+      if (createSelectedTags.length === 0) {
+        listEl.innerHTML = '<span style="font-size:12px; color:#94a3b8; font-weight:500;">(尚未選擇次分類)</span>';
+      } else {
+        listEl.innerHTML = createSelectedTags.map(tag => `
+          <span class="selected-tag-pill-cust">
+            <span>${escapeHtml(tag)}</span>
+            <span class="tag-remove-x" title="移除此項" onclick="removeCreateSelectedTag('${escapeHtml(tag)}')">✕</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    // 渲染編輯商品畫面上符合圖檔樣式之「已勾選次分類」即時顯示框
+    function renderEditSelectedTagsDisplay() {
+      const listEl = document.getElementById('custEditSelectedTagsList');
+      const countEl = document.getElementById('editPickerBtnCount');
+      if (countEl) {
+        countEl.textContent = `已選 ${editSelectedTags.length} 項 ▾`;
+      }
+      if (!listEl) return;
+      if (editSelectedTags.length === 0) {
+        listEl.innerHTML = '<span style="font-size:12px; color:#94a3b8; font-weight:500;">(尚未選擇次分類)</span>';
+      } else {
+        listEl.innerHTML = editSelectedTags.map(tag => `
+          <span class="selected-tag-pill-cust">
+            <span>${escapeHtml(tag)}</span>
+            <span class="tag-remove-x" title="移除此項" onclick="removeEditSelectedTag('${escapeHtml(tag)}')">✕</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    function removeCreateSelectedTag(tagName) {
+      createSelectedTags = createSelectedTags.filter(t => t !== tagName);
+      renderCreateSelectedTagsDisplay();
+    }
+
+    function clearCreateSelectedTags() {
+      createSelectedTags = [];
+      renderCreateSelectedTagsDisplay();
+      showToast('🗑️ 已清空新增商品所選次分類');
+    }
+
+    function removeEditSelectedTag(tagName) {
+      editSelectedTags = editSelectedTags.filter(t => t !== tagName);
+      renderEditSelectedTagsDisplay();
+    }
+
+    function clearEditSelectedTags() {
+      editSelectedTags = [];
+      renderEditSelectedTagsDisplay();
+      showToast('🗑️ 已清空編輯商品所選次分類');
+    }
+
+    // 🏷️ 批次修改視窗次分類顯示與操作
+    function renderBatchSelectedTagsDisplay() {
+      const countEl = document.getElementById('batchPickerBtnCount');
+      const listEl = document.getElementById('custBatchSelectedTagsList');
+      if (countEl) countEl.textContent = `已選 ${batchSelectedTags.length} 項 ▾`;
+      if (!listEl) return;
+
+      if (!batchSelectedTags || batchSelectedTags.length === 0) {
+        listEl.innerHTML = '<span class="no-tags-tip">(尚未選擇次分類)</span>';
+      } else {
+        listEl.innerHTML = batchSelectedTags.map(tag => `
+          <span class="selected-tag-pill-cust">
+            <span>${escapeHtml(tag)}</span>
+            <span class="tag-remove-x" title="移除此項" onclick="removeBatchSelectedTag('${escapeHtml(tag)}')">✕</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    function removeBatchSelectedTag(tagName) {
+      batchSelectedTags = batchSelectedTags.filter(t => t !== tagName);
+      renderBatchSelectedTagsDisplay();
+    }
+
+    function clearBatchSelectedTags() {
+      batchSelectedTags = [];
+      renderBatchSelectedTagsDisplay();
+      showToast('🗑️ 已清空批次所選次分類');
+    }
+
+    // 📋 品類階層字典管理 (支援母分類拖曳手柄排序 + 行內即時編輯，彈窗內所有變更先存入 tempCategoryData)
+    function renderParentTreeList() {
+      const list = document.getElementById('parentTreeList');
+      if (!list) return;
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+
+      list.innerHTML = dataSource.map((cat, pIdx) => {
+        const isSystem = cat.isSystem === true;
+        const actualSubs = (cat.subs || []).filter(s => s !== '全部' && s !== '全部商品');
+        const isEditingThisParent = (inlineEditingParentIdx === pIdx);
+
+        // 次分類標籤：僅保留名稱、✏️ 編輯、🗑️ 刪除（移除排序按鈕）
+        const subChipsHtml = actualSubs.map(sub => {
+          const isEditingThisSub = (inlineEditingSub && inlineEditingSub.pIdx === pIdx && inlineEditingSub.subName === sub);
+
+          if (isEditingThisSub) {
+            return `
+              <span class="subcat-tag-pill" style="border-color:#0284c7; background:#f0f9ff; padding:2px 4px;">
+                <input type="text" id="inlineSubInput_${pIdx}" class="inline-edit-input" style="width:90px; padding:2px 5px; font-size:11px;" value="${escapeHtml(sub)}" onkeydown="if(event.key==='Enter') saveInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">
+                <button type="button" class="btn-icon-action success" style="width:20px; height:20px; font-size:10px;" title="儲存" onclick="saveInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">✓</button>
+                <button type="button" class="btn-icon-action" style="width:20px; height:20px; font-size:10px;" title="取消" onclick="cancelInlineEditSub()">✕</button>
+              </span>
+            `;
+          }
+
+          return `
+            <span class="subcat-tag-pill">
+              <span>${escapeHtml(sub)}</span>
+              ${!isSystem ? `
+                <span class="subcat-edit-btn" title="編輯次類" onclick="startInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">✏️</span>
+                <span class="subcat-del-btn" title="刪除次類" onclick="deleteSubCategory(${pIdx}, '${escapeHtml(sub)}')">🗑️</span>
+              ` : ''}
+            </span>
+          `;
+        }).join('');
+
+        const isAddingSubHere = (inlineAddingSubPIdx === pIdx);
+        const addSubHtml = !isSystem ? (
+          isAddingSubHere ? `
+            <span class="subcat-tag-pill" style="border-color:#0284c7; background:#f0f9ff; padding:2px 4px;">
+              <input type="text" id="inlineNewSubInput_${pIdx}" class="inline-edit-input" style="width:90px; padding:2px 5px; font-size:11px;" placeholder="輸入次類名稱" onkeydown="if(event.key==='Enter') saveInlineNewSub(${pIdx})">
+              <button type="button" class="btn-icon-action success" style="width:20px; height:20px; font-size:10px;" title="儲存" onclick="saveInlineNewSub(${pIdx})">✓</button>
+              <button type="button" class="btn-icon-action" style="width:20px; height:20px; font-size:10px;" title="取消" onclick="cancelInlineNewSub()">✕</button>
+            </span>
+          ` : `
+            <button type="button" class="btn-add-subcat-inline" onclick="startInlineNewSub(${pIdx})">
+              <span>➕</span>
+              <span>新增次類</span>
+            </button>
+          `
+        ) : '';
+
+        // 母分類外層元素支援 HTML5 拖曳 (draggable="true" 透過手柄觸發)
+        return `
+          <div class="parent-tree-item" id="parentTreeItem_${pIdx}" data-index="${pIdx}"
+               draggable="true"
+               ondragstart="handleParentDragStart(event, ${pIdx})"
+               ondragover="handleParentDragOver(event, ${pIdx})"
+               ondragleave="handleParentDragLeave(event)"
+               ondrop="handleParentDrop(event, ${pIdx})"
+               ondragend="handleParentDragEnd(event)">
+            <div class="parent-item-header">
+              <div class="parent-item-info">
+                <span class="parent-drag-handle" title="拖曳以排序母分類" onmousedown="enableParentDrag(this)">⠿</span>
+                ${isEditingThisParent ? `
+                  <input type="text" id="inlineParentInput_${pIdx}" class="inline-edit-input" style="flex:1; max-width:260px;" value="${escapeHtml(cat.name)}" onkeydown="if(event.key==='Enter') saveInlineEditParent(${pIdx})">
+                  <button type="button" class="btn-icon-action success" title="儲存" onclick="saveInlineEditParent(${pIdx})">✓</button>
+                  <button type="button" class="btn-icon-action" title="取消" onclick="cancelInlineEditParent()">✕</button>
+                ` : `
+                  <span class="parent-name-title">${escapeHtml(cat.name)}</span>
+                  ${isSystem ? `<span style="font-size:10px; background:#e2e8f0; color:#475569; padding:2px 6px; border-radius:4px; font-weight:700;">系統內建</span>` : ''}
+                `}
+              </div>
+
+              ${!isSystem && !isEditingThisParent ? `
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <button type="button" class="btn-icon-action" title="編輯大類" onclick="startInlineEditParent(${pIdx})">✏️</button>
+                  <button type="button" class="btn-icon-action danger" title="刪除大類" onclick="deleteParentCategory(${pIdx})">🗑️</button>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="subcat-item-container">
+              ${subChipsHtml}
+              ${addSubHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 母分類拖曳排序事件控制
+    function enableParentDrag(handleEl) {
+      const item = handleEl.closest('.parent-tree-item');
+      if (item) item.setAttribute('draggable', 'true');
+    }
+
+    function handleParentDragStart(e, index) {
+      draggedParentIdx = index;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', index);
+      const target = e.currentTarget;
+      setTimeout(() => {
+        if (target) target.classList.add('dragging-parent');
+      }, 0);
+    }
+
+    function handleParentDragOver(e, index) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const target = e.currentTarget;
+      if (target && !target.classList.contains('parent-drag-over')) {
+        document.querySelectorAll('.parent-tree-item').forEach(el => el.classList.remove('parent-drag-over'));
+        target.classList.add('parent-drag-over');
+      }
+    }
+
+    function handleParentDragLeave(e) {
+      const target = e.currentTarget;
+      if (target) target.classList.remove('parent-drag-over');
+    }
+
+    function handleParentDrop(e, targetIdx) {
+      e.preventDefault();
+      e.stopPropagation();
+      document.querySelectorAll('.parent-tree-item').forEach(el => {
+        el.classList.remove('parent-drag-over');
+        el.classList.remove('dragging-parent');
+      });
+
+      if (draggedParentIdx === null || draggedParentIdx === targetIdx) return;
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const movedItem = dataSource.splice(draggedParentIdx, 1)[0];
+      dataSource.splice(targetIdx, 0, movedItem);
+
+      draggedParentIdx = null;
+      renderParentTreeList();
+      showToast('↕️ 已更新母分類先後順序 (點擊儲存以確認)');
+    }
+
+    function handleParentDragEnd(e) {
+      document.querySelectorAll('.parent-tree-item').forEach(el => {
+        el.classList.remove('parent-drag-over');
+        el.classList.remove('dragging-parent');
+      });
+      draggedParentIdx = null;
+    }
+
+    function addNewParentCategory() {
+      const input = document.getElementById('newParentUnifiedInput');
+      const name = input ? input.value.trim() : '';
+
+      if (!name) return showToast('⚠️ 請輸入母分類名稱 (可包含 Emoji)');
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      if (dataSource.some(c => c.name === name)) return showToast('⚠️ 該母分類名稱已存在！');
+
+      dataSource.push({
+        id: 'cat_' + Date.now(),
+        name: name,
+        isSystem: false,
+        subs: ['全部']
+      });
+
+      if (input) input.value = '';
+      renderParentTreeList();
+      showToast(`➕ 已新增母分類【${name}】(暫存)`);
+    }
+
+    function startInlineEditParent(pIdx) {
+      inlineEditingParentIdx = pIdx;
+      inlineEditingSub = null;
+      inlineAddingSubPIdx = null;
+      renderParentTreeList();
+      setTimeout(() => {
+        const inp = document.getElementById(`inlineParentInput_${pIdx}`);
+        if (inp) inp.focus();
+      }, 50);
+    }
+
+    function cancelInlineEditParent() {
+      inlineEditingParentIdx = null;
+      renderParentTreeList();
+    }
+
+    function saveInlineEditParent(pIdx) {
+      const inp = document.getElementById(`inlineParentInput_${pIdx}`);
+      const newName = inp ? inp.value.trim() : '';
+      if (!newName) return showToast('⚠️ 母分類名稱不可為空！');
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const cat = dataSource[pIdx];
+      cat.name = newName;
+      inlineEditingParentIdx = null;
+
+      renderParentTreeList();
+      showToast(`✏️ 母分類已更新為【${newName}】(暫存)`);
+    }
+
+    function deleteParentCategory(index) {
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const cat = dataSource[index];
+      if (cat.isSystem) return;
+      if (!confirm(`確定要刪除母分類「${cat.name}」嗎？\n其底下所有次分類將一併移除。`)) return;
+
+      dataSource.splice(index, 1);
+      renderParentTreeList();
+      showToast(`🗑️ 已刪除【${cat.name}】(暫存)`);
+    }
+
+    function startInlineNewSub(pIdx) {
+      inlineAddingSubPIdx = pIdx;
+      inlineEditingParentIdx = null;
+      inlineEditingSub = null;
+      renderParentTreeList();
+      setTimeout(() => {
+        const inp = document.getElementById(`inlineNewSubInput_${pIdx}`);
+        if (inp) inp.focus();
+      }, 50);
+    }
+
+    function cancelInlineNewSub() {
+      inlineAddingSubPIdx = null;
+      renderParentTreeList();
+    }
+
+    function saveInlineNewSub(pIdx) {
+      const inp = document.getElementById(`inlineNewSubInput_${pIdx}`);
+      const val = inp ? inp.value.trim() : '';
+      if (!val) return showToast('⚠️ 請輸入次分類名稱！');
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const parent = dataSource[pIdx];
+      if (parent.subs.includes(val)) return showToast('⚠️ 該次分類已存在！');
+
+      parent.subs.push(val);
+      inlineAddingSubPIdx = null;
+
+      renderParentTreeList();
+      showToast(`➕ 已在【${parent.name}】新增次類【${val}】(暫存)`);
+    }
+
+    function startInlineEditSub(pIdx, subName) {
+      inlineEditingSub = { pIdx, subName };
+      inlineEditingParentIdx = null;
+      inlineAddingSubPIdx = null;
+      renderParentTreeList();
+      setTimeout(() => {
+        const inp = document.getElementById(`inlineSubInput_${pIdx}`);
+        if (inp) inp.focus();
+      }, 50);
+    }
+
+    function cancelInlineEditSub() {
+      inlineEditingSub = null;
+      renderParentTreeList();
+    }
+
+    function saveInlineEditSub(pIdx, oldSubName) {
+      const inp = document.getElementById(`inlineSubInput_${pIdx}`);
+      const newSubName = inp ? inp.value.trim() : '';
+      if (!newSubName) return showToast('⚠️ 次分類名稱不可為空！');
+
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const parent = dataSource[pIdx];
+      const targetIdx = parent.subs.indexOf(oldSubName);
+      if (targetIdx > -1) {
+        parent.subs[targetIdx] = newSubName;
+      }
+
+      inlineEditingSub = null;
+      renderParentTreeList();
+      showToast(`✏️ 次分類已修改為【${newSubName}】(暫存)`);
+    }
+
+    function deleteSubCategory(pIndex, targetSub) {
+      const dataSource = (tempCategoryData && tempCategoryData.length > 0) ? tempCategoryData : categoryData;
+      const parent = dataSource[pIndex];
+      if (!confirm(`確定要刪除次類「${targetSub}」嗎？`)) return;
+
+      const targetIdx = parent.subs.indexOf(targetSub);
+      if (targetIdx > -1) {
+        parent.subs.splice(targetIdx, 1);
+      }
+
+      renderParentTreeList();
+      showToast(`🗑️ 已刪除次類【${targetSub}】(暫存)`);
+    }
 
     // 檢查是否處於本機開發或本機檔案測試環境 (localhost, 127.0.0.1, file://)
     function checkIsLocalEnv() {
@@ -3822,9 +5255,86 @@
         currentAdminToken = '';
       }
 
+      // 綁定商品照片批次拖曳上傳 (Drop Zone) 監聽器
+      initPhotoDropZones();
+
+      // 🔄 核心修復：預先同步 DOM active class，避免在驗證等待期閃爍呈現預設的 tabPublish
+      try {
+        const hash = (window.location.hash || '').replace('#', '').trim();
+        const savedTab = sessionStorage.getItem('admin_active_tab');
+        const validTabs = ['tabPublish', 'tabCreate', 'tabManageProducts', 'tabManageOrders', 'tabAnalytics'];
+        const preTab = (hash && validTabs.includes(hash)) ? hash : (savedTab && validTabs.includes(savedTab) ? savedTab : null);
+        if (preTab && preTab !== 'tabPublish') {
+          const tabMap = { 'tabPublish': 0, 'tabCreate': 1, 'tabManageProducts': 2, 'tabManageOrders': 3, 'tabAnalytics': 4 };
+          const idx = tabMap[preTab];
+          if (idx !== undefined) {
+            document.querySelectorAll('.tabs-nav .tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+            document.querySelectorAll('.style-a2-floating-bar .style-a2-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            const target = document.getElementById(preTab);
+            if (target) target.classList.add('active');
+          }
+        }
+      } catch (e) { }
+
       await initLiff();
       await verifyAndUnlockAdminHub();
     };
+
+    // 初始化商品圖片拖曳上傳區 (新增與編輯畫面)
+    function initPhotoDropZones() {
+      // 1. 新增商品拖曳區
+      const dropZone = document.getElementById('photoDropZone');
+      if (dropZone) {
+        ['dragenter', 'dragover'].forEach(eventName => {
+          dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('drag-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach(eventName => {
+          dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('drag-active');
+          });
+        });
+        dropZone.addEventListener('drop', (e) => {
+          const dt = e.dataTransfer;
+          if (dt && dt.files && dt.files.length > 0) {
+            handleLocalFilesSelected(dt.files);
+            showToast(`📷 已批次拖曳接收 ${dt.files.length} 張照片！`);
+          }
+        });
+      }
+
+      // 2. 編輯商品拖曳區
+      const editDropZone = document.getElementById('editPhotoDropZone');
+      if (editDropZone) {
+        ['dragenter', 'dragover'].forEach(eventName => {
+          editDropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            editDropZone.classList.add('drag-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach(eventName => {
+          editDropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            editDropZone.classList.remove('drag-active');
+          });
+        });
+        editDropZone.addEventListener('drop', (e) => {
+          const dt = e.dataTransfer;
+          if (dt && dt.files && dt.files.length > 0) {
+            handleEditLocalFilesSelected(dt.files);
+            showToast(`📷 已批次拖曳接收 ${dt.files.length} 張照片！`);
+          }
+        });
+      }
+    }
 
     async function initLiff() {
       try {
@@ -4020,7 +5530,12 @@
         } catch (e) { }
         if (gate) gate.style.display = 'none';
         if (protectedContent) protectedContent.style.display = 'block';
-        await fetchProductList();
+
+        // 🔄 核心修復：通過驗證後立即切換至原所在分頁 (URL Hash 優先，其次為 sessionStorage)，0毫秒同步秒切
+        restoreAdminActiveTab();
+
+        // 非同步在背景載入推播清單，不阻塞其他分頁切換與操作
+        fetchProductList();
       } else {
         // 🚫 驗證失敗：清除錯誤 Token，並提示原因
         currentAdminToken = '';
@@ -4060,7 +5575,7 @@
         if (gateActions) {
           gateActions.innerHTML = `
             <div style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px; align-items:center;">
-              <input type="password" id="inputAdminPin" placeholder="重新輸入通行碼 (預設 admin8888)" style="width:100%; padding:12px 16px; border:2px solid #ef4444; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
+              <input type="password" id="inputAdminPinRetry" placeholder="重新輸入通行碼 (預設 admin8888)" style="width:100%; padding:12px 16px; border:2px solid #ef4444; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
               <button type="button" onclick="submitAdminPin()" style="width:100%; padding:12px 20px; font-size:15px; background:#06c755; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:800; box-shadow:0 4px 12px rgba(6,199,85,0.25);">
                 🔄 重新驗證通行碼
               </button>
@@ -4082,7 +5597,7 @@
 
     // 提交管理員安全通行碼 (PIN)
     async function submitAdminPin() {
-      const pinInp = document.getElementById('inputAdminPin');
+      const pinInp = document.getElementById('inputAdminPin') || document.getElementById('inputAdminPinRetry');
       const pin = (pinInp ? pinInp.value : '').trim();
       if (!pin) {
         alert('請輸入安全通行碼！(預設 admin8888)');
@@ -4160,7 +5675,7 @@
       }
     }
 
-    // 1. Tab 切換 (雙向同步桌機頂部 Tab 與手機底部膠囊島)
+    // 1. Tab 切換 (雙向同步桌機頂部 Tab 與手機底部膠囊島，並持久化記錄分頁狀態)
     function switchTab(tabId, btnElement) {
       if (tabId === 'tabNotifyCustomer') tabId = 'tabManageOrders';
       if (!isVerifiedAdmin) return;
@@ -4174,6 +5689,14 @@
         'tabAnalytics': 4
       };
       const tabIdx = tabMap[tabId] !== undefined ? tabMap[tabId] : 0;
+
+      // 🔄 持久化記錄目前所在分頁至 URL Hash 與 sessionStorage，保證重新整理不跳頁
+      try {
+        sessionStorage.setItem('admin_active_tab', tabId);
+        if (window.location.hash !== '#' + tabId) {
+          history.replaceState(null, '', '#' + tabId);
+        }
+      } catch (e) { }
 
       // 1. 桌機頂部按鈕狀態同步
       const allDesktopBtns = document.querySelectorAll('.tabs-nav .tab-btn');
@@ -4217,6 +5740,24 @@
       } else if (tabId === 'tabAnalytics') {
         loadViewStats();
       }
+    }
+
+    // 🔄 恢復賣家後台分頁狀態 (URL Hash 優先，其次為 sessionStorage，預設 tabPublish)
+    function restoreAdminActiveTab() {
+      let targetTab = 'tabPublish';
+      const hash = (window.location.hash || '').replace('#', '').trim();
+      const validTabs = ['tabPublish', 'tabCreate', 'tabManageProducts', 'tabManageOrders', 'tabAnalytics'];
+
+      if (hash && validTabs.includes(hash)) {
+        targetTab = hash;
+      } else {
+        const savedTab = sessionStorage.getItem('admin_active_tab');
+        if (savedTab && validTabs.includes(savedTab)) {
+          targetTab = savedTab;
+        }
+      }
+
+      switchTab(targetTab);
     }
 
     // 4. 統計分析數據載入與展示
@@ -4295,7 +5836,7 @@
             const badgeColor = idx < 3 ? medalColors[idx] : '#e2e8f0';
             const badgeTextColor = idx < 3 ? '#ffffff' : '#64748b';
             const imgHtml = p.imageUrl
-              ? `<img src="${p.imageUrl}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);" onerror="this.style.display='none'">`
+              ? `<img src="${p.imageUrl}" alt="${escapeHtml(p.name || '商品圖片')}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);" onerror="this.style.display='none'">`
               : `<div style="width: 44px; height: 44px; background: #e2e8f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;">📦</div>`;
 
             return `
@@ -4917,6 +6458,7 @@
 
         if (json.settings) {
           storeSettings = json.settings;
+          initCategoryTreeData(json.settings);
         }
 
         if (json.success && json.data.length > 0) {
@@ -5902,6 +7444,290 @@
       updateDeadlineParseStatus('');
     }
 
+    // ✈️ 親飛連線活動專案抽屜展開控制
+    function toggleCreateLiveEvent(isLive) {
+      const box = document.getElementById('createLiveEventExpandBox');
+      if (box) {
+        box.style.display = isLive ? 'block' : 'none';
+      }
+      if (typeof updateCreateLivePreview === 'function') {
+        updateCreateLivePreview();
+      }
+    }
+
+    function toggleEditLiveEvent(isLive) {
+      const box = document.getElementById('editLiveEventExpandBox');
+      if (box) {
+        box.style.display = isLive ? 'block' : 'none';
+      }
+    }
+
+    // 📅 結單時間確定按鈕處理
+    function confirmDeadlineChoice(inputId) {
+      const input = document.getElementById(inputId);
+      const val = input ? input.value.trim() : '';
+      if (!val) {
+        alert('請先輸入或點選快捷時段設定結單時間！');
+        return;
+      }
+      const parsed = parseFlexibleDeadline(val);
+      if (parsed) {
+        const pad = n => String(n).padStart(2, '0');
+        const fmt = `${parsed.getFullYear()}/${pad(parsed.getMonth() + 1)}/${pad(parsed.getDate())} ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
+        input.value = fmt;
+        if (inputId === 'newProdDeadline') {
+          updateDeadlineParseStatus(fmt);
+        } else if (inputId === 'editProdDeadline') {
+          updateEditDeadlineParseStatus(fmt);
+        }
+        alert(`✅ 結單時間已確認完成：${fmt}`);
+      } else {
+        alert('⚠️ 時間格式尚不完整，建議格式如：2026/11/30 23:59');
+      }
+    }
+
+    // 📅 原生日期時間選單輔助呼叫
+    function openNativeDatePicker(pickerId) {
+      const picker = document.getElementById(pickerId);
+      if (picker) {
+        if (typeof picker.showPicker === 'function') {
+          try {
+            picker.showPicker();
+            return;
+          } catch (e) { }
+        }
+        picker.focus();
+        picker.click();
+      }
+    }
+
+    // =========================================================================
+    // 📅 小日曆選單控制邏輯 (包含選單右下方【✓ 確定】按鈕)
+    // =========================================================================
+    let currentCustomPickerTargetId = null;
+
+    function initCustomDateTimePickerOptions() {
+      const hSelect = document.getElementById('customPickerHour');
+      const mSelect = document.getElementById('customPickerMinute');
+      if (!hSelect || !mSelect) return;
+      if (hSelect.children.length === 0) {
+        let hHtml = '';
+        for (let i = 0; i < 24; i++) {
+          const s = String(i).padStart(2, '0');
+          hHtml += `<option value="${s}">${s} 點</option>`;
+        }
+        hSelect.innerHTML = hHtml;
+      }
+      if (mSelect.children.length === 0) {
+        let mHtml = '';
+        for (let i = 0; i < 60; i += 5) {
+          const s = String(i).padStart(2, '0');
+          mHtml += `<option value="${s}">${s} 分</option>`;
+        }
+        mHtml += `<option value="59">59 分</option>`;
+        mSelect.innerHTML = mHtml;
+      }
+      hSelect.onchange = updateCustomPickerPreview;
+      mSelect.onchange = updateCustomPickerPreview;
+      const dInput = document.getElementById('customPickerDate');
+      if (dInput) dInput.oninput = updateCustomPickerPreview;
+    }
+
+    function openCustomDateTimePicker(targetInputId) {
+      currentCustomPickerTargetId = targetInputId;
+      initCustomDateTimePickerOptions();
+
+      const input = document.getElementById(targetInputId);
+      const val = input ? input.value.trim() : '';
+      const parsed = parseFlexibleDeadline(val) || new Date();
+
+      const pad = n => String(n).padStart(2, '0');
+      const dateStr = `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+      const hourStr = pad(parsed.getHours());
+      let minVal = parsed.getMinutes();
+      // 貼近 5 的倍數或 59
+      let minStr = '59';
+      if (minVal !== 59) {
+        const roundedMin = Math.round(minVal / 5) * 5;
+        minStr = pad(roundedMin >= 60 ? 55 : roundedMin);
+      }
+
+      const dInput = document.getElementById('customPickerDate');
+      const hSelect = document.getElementById('customPickerHour');
+      const mSelect = document.getElementById('customPickerMinute');
+
+      if (dInput) dInput.value = dateStr;
+      if (hSelect) hSelect.value = hourStr;
+      if (mSelect) mSelect.value = minStr;
+
+      updateCustomPickerPreview();
+
+      const overlay = document.getElementById('customDateTimePickerOverlay');
+      if (overlay) {
+        overlay.style.display = 'flex';
+        document.body.classList.add('modal-open');
+      }
+    }
+
+    function closeCustomDateTimePicker() {
+      const overlay = document.getElementById('customDateTimePickerOverlay');
+      if (overlay) {
+        overlay.style.display = 'none';
+        document.body.classList.remove('modal-open');
+      }
+      currentCustomPickerTargetId = null;
+    }
+
+    function updateCustomPickerPreview() {
+      const dInput = document.getElementById('customPickerDate');
+      const hSelect = document.getElementById('customPickerHour');
+      const mSelect = document.getElementById('customPickerMinute');
+      const previewText = document.getElementById('customPickerPreviewText');
+      if (!previewText) return;
+
+      const dVal = dInput ? dInput.value : '';
+      const hVal = hSelect ? hSelect.value : '23';
+      const mVal = mSelect ? mSelect.value : '59';
+
+      if (dVal) {
+        const formatted = `${dVal.replace(/-/g, '/')} ${hVal}:${mVal}`;
+        previewText.textContent = `⏰ 預計設定：${formatted}`;
+        previewText.style.color = '#15803d';
+      } else {
+        previewText.textContent = '請先選擇結單日期';
+        previewText.style.color = '#dc2626';
+      }
+    }
+
+    function applyCustomPickerPreset(dayOffset, hour, minute) {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      const pad = n => String(n).padStart(2, '0');
+      const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+      const dInput = document.getElementById('customPickerDate');
+      const hSelect = document.getElementById('customPickerHour');
+      const mSelect = document.getElementById('customPickerMinute');
+
+      if (dInput) dInput.value = dateStr;
+      if (hSelect) hSelect.value = pad(hour);
+      if (mSelect) mSelect.value = pad(minute);
+
+      updateCustomPickerPreview();
+    }
+
+    function clearCustomPickerTarget() {
+      if (currentCustomPickerTargetId) {
+        const input = document.getElementById(currentCustomPickerTargetId);
+        if (input) {
+          input.value = '';
+          if (currentCustomPickerTargetId === 'newProdDeadline') {
+            updateDeadlineParseStatus('');
+          } else if (currentCustomPickerTargetId === 'editProdDeadline') {
+            updateEditDeadlineParseStatus('');
+          } else if (currentCustomPickerTargetId === 'batchLiveDeadline') {
+            handleBatchDeadlineInput('');
+          }
+        }
+      }
+      closeCustomDateTimePicker();
+    }
+
+    function confirmCustomDateTimePicker() {
+      if (!currentCustomPickerTargetId) {
+        closeCustomDateTimePicker();
+        return;
+      }
+      const dInput = document.getElementById('customPickerDate');
+      const hSelect = document.getElementById('customPickerHour');
+      const mSelect = document.getElementById('customPickerMinute');
+
+      const dVal = dInput ? dInput.value : '';
+      const hVal = hSelect ? hSelect.value : '23';
+      const mVal = mSelect ? mSelect.value : '59';
+
+      if (!dVal) {
+        alert('請先選擇結單日期！');
+        return;
+      }
+
+      const formatted = `${dVal.replace(/-/g, '/')} ${hVal}:${mVal}`;
+      const input = document.getElementById(currentCustomPickerTargetId);
+      if (input) {
+        input.value = formatted;
+        if (currentCustomPickerTargetId === 'newProdDeadline') {
+          handleManualCombinedInput(formatted);
+        } else if (currentCustomPickerTargetId === 'editProdDeadline') {
+          handleEditManualCombinedInput(formatted);
+        } else if (currentCustomPickerTargetId === 'batchLiveDeadline') {
+          handleBatchDeadlineInput(formatted);
+        }
+      }
+      closeCustomDateTimePicker();
+    }
+
+    // 快捷日期格式化輔助函式
+    function formatPresetDate(dayOffset, hour, minute) {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(hour, minute, 0, 0);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function setPresetDeadlineQuick(dayOffset, hour, minute, label) {
+      const formatted = formatPresetDate(dayOffset, hour, minute);
+      const input = document.getElementById('newProdDeadline');
+      if (input) {
+        input.value = formatted;
+        handleManualCombinedInput(formatted);
+      }
+    }
+
+    function setEditPresetDeadlineQuick(dayOffset, hour, minute, label) {
+      const formatted = formatPresetDate(dayOffset, hour, minute);
+      const input = document.getElementById('editProdDeadline');
+      if (input) {
+        input.value = formatted;
+        handleEditManualCombinedInput(formatted);
+      }
+    }
+
+    function setBatchPresetDeadline(dayOffset, hour, minute, label) {
+      const formatted = formatPresetDate(dayOffset, hour, minute);
+      const input = document.getElementById('batchLiveDeadline');
+      if (input) {
+        input.value = formatted;
+        handleBatchDeadlineInput(formatted);
+      }
+    }
+
+    function clearBatchDeadline() {
+      const input = document.getElementById('batchLiveDeadline');
+      const picker = document.getElementById('batchNativeDateTimeInput');
+      if (input) input.value = '';
+      if (picker) picker.value = '';
+    }
+
+    function handleBatchNativeDeadlineChange(val) {
+      if (!val) return;
+      const formatted = val.replace('T', ' ').replace(/-/g, '/');
+      const input = document.getElementById('batchLiveDeadline');
+      if (input) input.value = formatted;
+    }
+
+    function handleBatchDeadlineInput(val) {
+      const parsed = parseFlexibleDeadline(val);
+      if (parsed) {
+        const pad = n => String(n).padStart(2, '0');
+        const isoVal = `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
+        try {
+          const picker = document.getElementById('batchNativeDateTimeInput');
+          if (picker) picker.value = isoVal;
+        } catch (e) { }
+      }
+    }
+
     // 向下相容舊版呼叫
     function handleNativeDeadlinePicker(val) {
       handleNativeCombinedChange(val);
@@ -5997,9 +7823,9 @@
     let dragSrcIndex = null, activeTouchItem = null, touchSrcIdx = null, currentHoverTarget = null;
     let touchStartX = 0, touchStartY = 0, isDragMode = false;
 
-    function handleLocalFilesSelected() {
+    function handleLocalFilesSelected(customFiles) {
       const input = document.getElementById('fileUploadInput');
-      const files = (input && input.files) ? Array.from(input.files) : [];
+      const files = customFiles ? Array.from(customFiles) : ((input && input.files) ? Array.from(input.files) : []);
       if (!files.length) return;
 
       files.forEach(f => {
@@ -6013,7 +7839,7 @@
       });
 
       renderAllImageThumbs();
-      input.value = '';
+      if (input) input.value = '';
     }
 
     function handleUrlInput() {
@@ -6393,6 +8219,9 @@
           : stock;
         const finalIsUnlimited = (currentSpecMode !== 'simple') ? hasUnlimitedSpec : isUnlimited;
 
+        const isLiveEvent = document.getElementById('newProdIsLiveEvent')?.checked || false;
+        const livePrice = Number(document.getElementById('newProdLivePrice')?.value) || 0;
+
         const payload = {
           action: 'addProduct',
           adminUserId: currentAdminUserId,
@@ -6407,7 +8236,11 @@
             weightG: Number(document.getElementById('finalWeightG') ? document.getElementById('finalWeightG').value : 0),
             shippingRate: Number(document.getElementById('finalShippingRate') ? document.getElementById('finalShippingRate').value : 240),
             name: name,
-            category: category,
+            category: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+            supplyMode: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+            categoryTags: createSelectedTags,
+            isLiveEvent: isLiveEvent,
+            livePrice: livePrice,
             price: Number(price),
             originalPrice: (origPrice && Number(origPrice) > 0) ? Number(origPrice) : 0,
             stock: finalStock,
@@ -6420,7 +8253,7 @@
             costPrice: costPrice,
             costNote: costNote,
             description: desc,
-            deadline: document.getElementById('newProdDeadline') ? document.getElementById('newProdDeadline').value.trim() : ''
+            deadline: isLiveEvent ? (document.getElementById('newProdDeadline') ? document.getElementById('newProdDeadline').value.trim() : '') : ''
           }
         };
 
@@ -6450,9 +8283,14 @@
           document.getElementById('newProdImageUrls').value = '';
           document.getElementById('newProdSpecs').value = '';
           document.getElementById('newProdDesc').value = '';
-          document.getElementById('newProdCategory').value = '預購';
+          document.getElementById('newProdCategory').value = '⚡ 現貨';
           if (document.getElementById('newProdDeadline')) document.getElementById('newProdDeadline').value = '';
           if (document.getElementById('nativeDateTimeInput')) document.getElementById('nativeDateTimeInput').value = '';
+          if (document.getElementById('newProdIsLiveEvent')) {
+            document.getElementById('newProdIsLiveEvent').checked = false;
+            toggleCreateLiveEvent(false);
+          }
+          if (document.getElementById('newProdLivePrice')) document.getElementById('newProdLivePrice').value = '';
           updateDeadlineParseStatus('');
 
           // 重設規格獨立表格
@@ -6471,8 +8309,8 @@
           const statusText = document.getElementById('uploadStatusText');
           if (statusText) statusText.textContent = '';
           renderAllImageThumbs();
-          document.querySelectorAll('.cat-pill-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.getAttribute('data-cat') === '預購');
+          document.querySelectorAll('#createSupplyModePills .cat-pill-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-cat') === '⚡ 現貨');
           });
           updateCreateLivePreview();
           resetCostCalculator();
@@ -6482,7 +8320,11 @@
           const newProdItem = {
             id: newProdId,
             name: name,
-            category: category || '預購',
+            category: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+            supplyMode: category.includes('現貨') ? '現貨' : '預購',
+            categoryTags: Array.isArray(createSelectedTags) ? [...createSelectedTags] : [],
+            isLiveEvent: isLiveEvent,
+            livePrice: livePrice,
             price: Number(price),
             originalPrice: (origPrice && Number(origPrice) > 0) ? Number(origPrice) : 0,
             stock: finalStock,
@@ -6493,12 +8335,32 @@
             costPrice: costPrice,
             costNote: costNote,
             description: desc,
-            deadline: document.getElementById('newProdDeadline') ? document.getElementById('newProdDeadline').value.trim() : '',
-            status: '上架中'
+            deadline: isLiveEvent ? (document.getElementById('newProdDeadline') ? document.getElementById('newProdDeadline').value.trim() : '') : '',
+            status: '上架中',
+            updatedAt: new Date().toLocaleString()
           };
           allProducts = allProducts.filter(p => p.id !== newProdItem.id);
           newProdItem._orderIndex = 9999999;
           allProducts.unshift(newProdItem);
+
+          // 核心：同步更新 Tab 2 維護管理清單快取
+          manageAllProducts = manageAllProducts.filter(p => p.id !== newProdItem.id);
+          manageAllProducts.unshift(newProdItem);
+          updateManageStats();
+          populateManageCategoryOptions();
+          renderManageProductsList();
+
+          // 寫入本地持久化分類映射快取 (跨分頁/刷新雙重保險)
+          try {
+            const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+            const tagMap = JSON.parse(mapStr);
+            tagMap[newProdId] = Array.isArray(createSelectedTags) ? [...createSelectedTags] : [];
+            localStorage.setItem('ww_product_category_tags_map', JSON.stringify(tagMap));
+          } catch (e) {}
+
+          // 清空新增商品次分類勾選陣列與 UI
+          createSelectedTags = [];
+          renderCreateSelectedTagsDisplay();
 
           renderProductCheckboxes();
           updateSelectedCount();
@@ -6569,8 +8431,25 @@
         const json = await res.json();
         if (loading) loading.style.display = 'none';
 
+        if (json.settings) {
+          storeSettings = json.settings;
+          initCategoryTreeData(json.settings);
+        }
+
         if (json.success && Array.isArray(json.data)) {
           manageAllProducts = json.data;
+
+          // 🛡️ 持久化次分類映射快取同步 (雙重防禦保險：防止 GAS 舊版本未讀 Col 23 時資料遺失)
+          try {
+            const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+            const tagMap = JSON.parse(mapStr);
+            manageAllProducts.forEach(p => {
+              if (tagMap[p.id] && (!p.categoryTags || p.categoryTags.length === 0)) {
+                p.categoryTags = tagMap[p.id];
+              }
+            });
+          } catch (e) {}
+
           isVerifiedAdmin = Boolean(json.isAdmin);
 
           // 🛡️ 若非管理者，在統計列顯示安全隱私保護警示
@@ -6615,24 +8494,55 @@
       if (statInactive) statInactive.textContent = inactive;
     }
 
-    // 動態填充分類選單
+    // 動態填充分類選單 (純淨雙層品類體系：母分類 / 次分類)
     function populateManageCategoryOptions() {
       const catSelect = document.getElementById('manageCategoryFilter');
       if (!catSelect) return;
       const currentVal = catSelect.value;
-      const categories = new Set();
+
+      let html = '<option value="">🏷️ 全部商品品類</option>';
+
+      // 1. 雙層品類體系 (Col W: 分類/次分類字典)
+      if (Array.isArray(categoryData) && categoryData.length > 0) {
+        categoryData.forEach(cat => {
+          if (cat.name === '🌟 全部商品' || cat.name === '全部商品') return;
+          const subs = (cat.subs || []).filter(s => s !== '全部' && s !== '全部商品');
+          html += `<optgroup label="${escapeHtml(cat.name)}">`;
+          // 支援篩選母分類本身 (全類)
+          html += `  <option value="parent:${escapeHtml(cat.name)}">${escapeHtml(cat.name)} (全類)</option>`;
+          subs.forEach(sub => {
+            html += `  <option value="tag:${escapeHtml(sub)}">${escapeHtml(sub)}</option>`;
+          });
+          html += `</optgroup>`;
+        });
+      }
+
+      // 2. 收集商品資料中既有的其他分類標籤 (相容舊標籤)
+      const otherTags = new Set();
       manageAllProducts.forEach(p => {
-        if (p.category && String(p.category).trim()) {
-          categories.add(String(p.category).trim());
+        if (Array.isArray(p.categoryTags)) {
+          p.categoryTags.forEach(t => { if (t && String(t).trim()) otherTags.add(String(t).trim()); });
         }
       });
 
-      let html = '<option value="">全部活動分類</option>';
-      categories.forEach(cat => {
-        html += `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`;
-      });
+      // 排除已在字典中列出的母類與次類
+      if (Array.isArray(categoryData)) {
+        categoryData.forEach(cat => {
+          otherTags.delete(cat.name);
+          (cat.subs || []).forEach(s => otherTags.delete(s));
+        });
+      }
+
+      if (otherTags.size > 0) {
+        html += `<optgroup label="🔖 其他自訂標籤">`;
+        Array.from(otherTags).sort().forEach(tag => {
+          html += `  <option value="tag:${escapeHtml(tag)}">${escapeHtml(tag)}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+
       catSelect.innerHTML = html;
-      if (currentVal && categories.has(currentVal)) {
+      if (currentVal) {
         catSelect.value = currentVal;
       }
     }
@@ -6697,11 +8607,50 @@
       const catFilter = document.getElementById('manageCategoryFilter');
       const selectedCat = catFilter ? catFilter.value : '';
 
+      const supplyFilter = document.getElementById('manageSupplyModeFilter');
+      const selectedSupply = supplyFilter ? supplyFilter.value : '';
+
+      const liveFilter = document.getElementById('manageLiveFilter');
+      const selectedLive = liveFilter ? liveFilter.value : '';
+
       // 依狀態、分類與搜尋關鍵字篩選
       const filtered = manageAllProducts.filter(p => {
         if (manageCurrentStatusFilter === 'active' && p.status !== '上架中') return false;
         if (manageCurrentStatusFilter === 'inactive' && p.status === '上架中') return false;
-        if (selectedCat && p.category !== selectedCat) return false;
+
+        const pSupply = String(p.supplyMode || p.category || '');
+        const pTags = Array.isArray(p.categoryTags) ? p.categoryTags : (p.categoryTags ? String(p.categoryTags).split(/[,，]/).map(t => t.trim()) : []);
+        const isLive = Boolean(p.isLiveEvent);
+
+        // 1. 🏷️ 品類篩選
+        if (selectedCat) {
+          if (selectedCat.startsWith('parent:')) {
+            const parentName = selectedCat.replace('parent:', '');
+            const parentObj = categoryData.find(c => c.name === parentName);
+            const matchParent = (parentObj && pTags.some(t => parentObj.subs && parentObj.subs.includes(t))) ||
+                                pTags.some(t => t === parentName || parentName.includes(t));
+            if (!matchParent) return false;
+          } else if (selectedCat.startsWith('tag:')) {
+            const tagVal = selectedCat.replace('tag:', '');
+            const cleanTag = tagVal.replace(/[^一-龥a-zA-Z]/g, '');
+            const matchTag = pTags.some(t => t.includes(cleanTag) || cleanTag.includes(t) || t === tagVal);
+            if (!matchTag) return false;
+          } else {
+            const cleanVal = selectedCat.replace(/[^一-龥a-zA-Z]/g, '');
+            const matchTags = pTags.some(t => t.includes(cleanVal) || cleanVal.includes(t) || t === selectedCat);
+            if (!matchTags) return false;
+          }
+        }
+
+        // 2. 📦 出貨與庫存雙軌篩選 (現貨 / 預購)
+        if (selectedSupply) {
+          const cleanTargetSupply = selectedSupply.replace('mode:', '').replace(/[^一-龥a-zA-Z]/g, '');
+          if (!pSupply.includes(cleanTargetSupply)) return false;
+        }
+
+        // 3. ✈️ 連線狀態篩選 (親飛連線 / 一般商品)
+        if (selectedLive === 'live:yes' && !isLive) return false;
+        if (selectedLive === 'live:no' && isLive) return false;
 
         if (!manageSearchKeyword) return true;
         const nameStr = (p.name || '').toLowerCase();
@@ -6762,14 +8711,16 @@
           specsBadgesHtml = `<div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">${specPills}${moreCount}</div>`;
         }
 
-        // 庫存標籤
+        // 庫存標籤 (若為親飛連線商品，隱藏現貨/預購庫存資訊)
         let stockHtml = '';
-        if (p.stock >= 9999) {
-          stockHtml = `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">📦 不限庫存</span>`;
-        } else if (p.stock <= 0) {
-          stockHtml = `<span style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">⚠️ 庫存 0 (已售罄)</span>`;
-        } else {
-          stockHtml = `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">📦 現貨庫存: ${p.stock}</span>`;
+        if (!p.isLiveEvent) {
+          if (p.stock >= 9999) {
+            stockHtml = `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">📦 不限庫存</span>`;
+          } else if (p.stock <= 0) {
+            stockHtml = `<span style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">⚠️ 庫存 0 (已售罄)</span>`;
+          } else {
+            stockHtml = `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px;">📦 現貨庫存: ${p.stock}</span>`;
+          }
         }
 
         // 結單標籤
@@ -6794,13 +8745,13 @@
                   <span style="font-family:'Outfit', monospace; font-size:11.5px; font-weight:800; background:#f1f5f9; color:#475569; padding:2px 6px; border-radius:4px;">#${escapeHtml(p.id)}</span>
                   ${(() => {
                     const cStr = String(p.supplyMode || p.category || '');
-                    if (cStr.includes('現貨')) {
-                      return '<span style="font-size:11px; background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; padding:2px 6px; border-radius:4px; font-weight:700;">⚡ 現貨</span>';
-                    } else if (cStr.includes('預購')) {
-                      return '<span style="font-size:11px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:2px 6px; border-radius:4px; font-weight:700;">📦 預購</span>';
-                    } else {
-                      return '<span style="font-size:11px; background:#fffbeb; color:#d97706; border:1px solid #fde68a; padding:2px 6px; border-radius:4px; font-weight:700;">✈️ 親飛連線</span>';
+                    const isLive = Boolean(p.isLiveEvent);
+                    if (isLive) {
+                      return '<span style="font-size:11px; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:2px 6px; border-radius:4px; font-weight:800;">✈️ 親飛連線</span>';
                     }
+                    return cStr.includes('現貨')
+                      ? '<span style="font-size:11px; background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; padding:2px 6px; border-radius:4px; font-weight:700;">⚡ 現貨</span>'
+                      : '<span style="font-size:11px; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:2px 6px; border-radius:4px; font-weight:700;">📦 預購</span>';
                   })()}
                   ${p.status === '上架中'
             ? '<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:700;">🟢 上架中</span>'
@@ -6812,12 +8763,20 @@
               </div>
 
               <div style="text-align:right; flex-shrink:0;">
-                <div style="font-family:'Outfit', sans-serif; font-size:16px; font-weight:900; color:var(--accent);">
-                  NT$ ${Number(p.price).toLocaleString()}
-                </div>
-                ${(p.originalPrice && Number(p.originalPrice) > Number(p.price))
-            ? `<div style="font-size:11px; color:#94a3b8; text-decoration:line-through;">NT$ ${Number(p.originalPrice).toLocaleString()}</div>`
-            : ''}
+                ${(p.isLiveEvent && p.livePrice && Number(p.livePrice) > 0)
+                  ? `<div style="font-family:'Outfit', sans-serif; font-size:16px; font-weight:900; color:#dc2626;">
+                       NT$ ${Number(p.livePrice).toLocaleString()}
+                     </div>
+                     <div style="font-size:11px; color:#94a3b8; text-decoration:line-through;">
+                       售價 NT$ ${Number(p.price).toLocaleString()}
+                     </div>`
+                  : `<div style="font-family:'Outfit', sans-serif; font-size:16px; font-weight:900; color:var(--accent);">
+                       NT$ ${Number(p.price).toLocaleString()}
+                     </div>
+                     ${(p.originalPrice && Number(p.originalPrice) > Number(p.price))
+                       ? `<div style="font-size:11px; color:#94a3b8; text-decoration:line-through;">NT$ ${Number(p.originalPrice).toLocaleString()}</div>`
+                       : ''}`
+                }
               </div>
             </div>
 
@@ -6983,7 +8942,121 @@
       }
     }
 
-    // 打開批次修改分類視窗
+    // 動態填充電腦/手機批次分類常用快速標籤
+    function populateBatchCategoryQuickChips() {
+      const container = document.getElementById('batchCategoryQuickChips');
+      if (!container) return;
+
+      const chips = ['預購', '現貨', '親飛連線', '每週採購'];
+      if (Array.isArray(categoryData)) {
+        categoryData.forEach(cat => {
+          (cat.subs || []).forEach(sub => {
+            if (sub !== '全部' && sub !== '全部商品' && !chips.includes(sub)) {
+              chips.push(sub);
+            }
+          });
+        });
+      }
+
+      container.innerHTML = chips.slice(0, 15).map(c => `
+        <button type="button" class="btn-time-preset" onclick="setBatchCategoryPreset('${escapeHtml(c)}')">${escapeHtml(c)}</button>
+      `).join('');
+    }
+
+    // ================= 📦 批次修改出貨與庫存邏輯 =================
+    function openBatchSupplyModeModal() {
+      if (manageSelectedIds.size === 0) {
+        alert('請先勾選欲修改出貨與庫存模式的商品！');
+        return;
+      }
+      const countEl = document.getElementById('batchSupplyModeCount');
+      if (countEl) countEl.textContent = manageSelectedIds.size;
+      document.body.classList.add('modal-open');
+      const nav = document.getElementById('mobileFloatingNav');
+      if (nav) {
+        nav.classList.add('hide-by-modal');
+        nav.style.display = 'none';
+      }
+      const modal = document.getElementById('batchSupplyModeModal');
+      if (modal) modal.classList.add('active');
+    }
+
+    function closeBatchSupplyModeModal() {
+      document.body.classList.remove('modal-open');
+      const nav = document.getElementById('mobileFloatingNav');
+      if (nav) {
+        nav.classList.remove('hide-by-modal');
+        nav.style.display = '';
+      }
+      const modal = document.getElementById('batchSupplyModeModal');
+      if (modal) modal.classList.remove('active');
+    }
+
+    function selectBatchSupplyModeOption(btn, val) {
+      document.querySelectorAll('#batchSupplyModeOptions .cat-pill-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const input = document.getElementById('batchTargetSupplyModeInput');
+      if (input) input.value = val;
+    }
+
+    async function confirmBatchSupplyModeUpdate() {
+      const input = document.getElementById('batchTargetSupplyModeInput');
+      const newMode = input ? input.value.trim() : '⚡ 現貨';
+      const ids = Array.from(manageSelectedIds);
+      const btn = document.getElementById('btnConfirmBatchSupplyMode');
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch(CONFIG.GAS_API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'batchUpdateProducts',
+            adminUserId: currentAdminUserId,
+            adminToken: currentAdminToken,
+            data: {
+              productIds: ids,
+              updateType: 'supplyMode',
+              value: newMode
+            }
+          })
+        });
+        const result = await res.json();
+        if (result.success) {
+          const nowStr = result.updatedAt || new Date().toLocaleString();
+          manageAllProducts.forEach(p => {
+            if (ids.includes(p.id)) {
+              p.supplyMode = newMode.includes('現貨') ? '現貨' : '預購';
+              p.category = newMode;
+              p.updatedAt = nowStr;
+            }
+          });
+          if (Array.isArray(allProducts)) {
+            allProducts.forEach(p => {
+              if (ids.includes(p.id)) {
+                p.supplyMode = newMode.includes('現貨') ? '現貨' : '預購';
+                p.category = newMode;
+                p.updatedAt = nowStr;
+              }
+            });
+            renderProductCheckboxes();
+          }
+
+          closeBatchSupplyModeModal();
+          clearManageSelection();
+          populateManageCategoryOptions();
+          renderManageProductsList();
+          alert(`🎉 成功更新 ${result.updatedCount || ids.length} 件商品的出貨與庫存為【${newMode}】！Col C 與最後更新時間已同步完成。`);
+        } else {
+          alert('更新出貨庫存模式失敗：' + (result.message || '未知錯誤'));
+        }
+      } catch (err) {
+        alert('連線失敗：' + err.toString());
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // ================= 🏷️ 批次修改分類邏輯 (含智慧共有標籤反顯與追加模式) =================
     function openBatchCategoryModal() {
       if (manageSelectedIds.size === 0) {
         alert('請先勾選欲修改分類的商品！');
@@ -6991,6 +9064,31 @@
       }
       const countEl = document.getElementById('batchCategoryCount');
       if (countEl) countEl.textContent = manageSelectedIds.size;
+
+      // 智慧共有分類偵測 (Common Tags Detection)
+      const selectedProds = manageAllProducts.filter(p => manageSelectedIds.has(p.id));
+      const firstTags = (selectedProds[0] && Array.isArray(selectedProds[0].categoryTags)) ? selectedProds[0].categoryTags : [];
+      const isAllSame = selectedProds.length > 0 && selectedProds.every(p => {
+        const pTags = Array.isArray(p.categoryTags) ? p.categoryTags : [];
+        return pTags.length === firstTags.length && pTags.every(t => firstTags.includes(t));
+      });
+
+      const hintEl = document.getElementById('batchCategorySmartHint');
+      if (isAllSame && firstTags.length > 0) {
+        batchSelectedTags = [...firstTags];
+        if (hintEl) {
+          hintEl.style.display = 'block';
+          hintEl.innerHTML = `✨ <b>已自動反顯共有分類</b>：所選商品皆擁有「<b>${firstTags.join('、')}</b>」，您可直接在此基礎上調整！`;
+        }
+      } else {
+        batchSelectedTags = [];
+        if (hintEl) {
+          hintEl.style.display = 'block';
+          hintEl.innerHTML = `💡 所選 <b>${manageSelectedIds.size}</b> 件商品包含多種不同分類，請選擇套用方式並指定次分類標籤。`;
+        }
+      }
+
+      renderBatchSelectedTagsDisplay();
       document.body.classList.add('modal-open');
       const nav = document.getElementById('mobileFloatingNav');
       if (nav) {
@@ -7013,23 +9111,18 @@
       if (modal) modal.classList.remove('active');
     }
 
-    // 快捷填入分類
-    function setBatchCategoryPreset(val) {
-      const input = document.getElementById('batchNewCategoryInput');
-      if (input) input.value = val;
-    }
-
-    // 確認執行批次修改分類
+    // 確認執行批次修改分類 (支援覆蓋取代與額外追加)
     async function confirmBatchCategoryUpdate() {
-      const input = document.getElementById('batchNewCategoryInput');
-      const newCat = input ? input.value.trim() : '';
-      if (!newCat) {
-        alert('請填寫欲更新的活動分類標籤名稱！');
+      if (!batchSelectedTags || batchSelectedTags.length === 0) {
+        alert('請點擊「點擊選擇商品次分類...」開啟彈窗，至少勾選一項次分類！');
         return;
       }
       const ids = Array.from(manageSelectedIds);
+      const batchMode = document.querySelector('input[name="batchCategoryMode"]:checked')?.value || 'replace';
       const btn = document.getElementById('btnConfirmBatchCategory');
       if (btn) btn.disabled = true;
+
+      const tagsString = batchSelectedTags.join(', ');
 
       try {
         const res = await fetch(CONFIG.GAS_API_URL, {
@@ -7040,8 +9133,9 @@
             adminToken: currentAdminToken,
             data: {
               productIds: ids,
-              updateType: 'category',
-              value: newCat
+              updateType: 'categoryTags',
+              batchMode: batchMode,
+              value: tagsString
             }
           })
         });
@@ -7050,27 +9144,172 @@
           const nowStr = result.updatedAt || new Date().toLocaleString();
           manageAllProducts.forEach(p => {
             if (ids.includes(p.id)) {
-              p.category = newCat;
+              if (batchMode === 'append') {
+                const cur = Array.isArray(p.categoryTags) ? p.categoryTags : [];
+                p.categoryTags = [...new Set([...cur, ...batchSelectedTags])];
+              } else {
+                p.categoryTags = [...batchSelectedTags];
+              }
               p.updatedAt = nowStr;
             }
           });
           if (Array.isArray(allProducts)) {
             allProducts.forEach(p => {
               if (ids.includes(p.id)) {
-                p.category = newCat;
+                if (batchMode === 'append') {
+                  const cur = Array.isArray(p.categoryTags) ? p.categoryTags : [];
+                  p.categoryTags = [...new Set([...cur, ...batchSelectedTags])];
+                } else {
+                  p.categoryTags = [...batchSelectedTags];
+                }
                 p.updatedAt = nowStr;
               }
             });
             renderProductCheckboxes();
           }
 
+          // 寫入本地持久化分類映射快取 (雙重防禦保險)
+          try {
+            const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+            const tagMap = JSON.parse(mapStr);
+            ids.forEach(id => {
+              const target = manageAllProducts.find(p => p.id === id);
+              if (target) tagMap[id] = [...target.categoryTags];
+            });
+            localStorage.setItem('ww_product_category_tags_map', JSON.stringify(tagMap));
+          } catch (e) {}
+
           closeBatchCategoryModal();
           clearManageSelection();
           populateManageCategoryOptions();
           renderManageProductsList();
-          alert(`🎉 成功更新 ${result.updatedCount || ids.length} 件商品的分類標籤為【${newCat}】！最後更新時間已同步完成。`);
+          alert(`🎉 成功批次${batchMode === 'append' ? '追加' : '設定'} ${result.updatedCount || ids.length} 件商品的所屬分類標籤！試算表第 23 欄 (Col W) 與最後更新時間已同步完成。`);
         } else {
           alert('更新分類失敗：' + (result.message || '未知錯誤'));
+        }
+      } catch (err) {
+        alert('連線失敗：' + err.toString());
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // ================= ✈️ 批次親飛連線專案邏輯 =================
+    function openBatchLiveEventModal() {
+      if (manageSelectedIds.size === 0) {
+        alert('請先勾選欲設定親飛連線專案的商品！');
+        return;
+      }
+      const countEl = document.getElementById('batchLiveEventCount');
+      if (countEl) countEl.textContent = manageSelectedIds.size;
+
+      // 自動帶入所選第一件商品的結單時間 (若有)
+      const selectedProds = manageAllProducts.filter(p => manageSelectedIds.has(p.id));
+      const firstDeadline = selectedProds[0]?.deadline || '';
+      const deadlineInput = document.getElementById('batchLiveDeadline');
+      if (deadlineInput) deadlineInput.value = firstDeadline;
+
+      toggleBatchLiveAction('join');
+      document.body.classList.add('modal-open');
+      const nav = document.getElementById('mobileFloatingNav');
+      if (nav) {
+        nav.classList.add('hide-by-modal');
+        nav.style.display = 'none';
+      }
+      const modal = document.getElementById('batchLiveEventModal');
+      if (modal) modal.classList.add('active');
+    }
+
+    function closeBatchLiveEventModal() {
+      document.body.classList.remove('modal-open');
+      const nav = document.getElementById('mobileFloatingNav');
+      if (nav) {
+        nav.classList.remove('hide-by-modal');
+        nav.style.display = '';
+      }
+      const modal = document.getElementById('batchLiveEventModal');
+      if (modal) modal.classList.remove('active');
+    }
+
+    function toggleBatchLiveAction(val) {
+      const box = document.getElementById('batchLiveSettingsBox');
+      const lblJoin = document.getElementById('lblJoinLive');
+      const lblLeave = document.getElementById('lblLeaveLive');
+      if (val === 'join') {
+        if (box) box.style.display = 'block';
+        if (lblJoin) { lblJoin.style.borderColor = '#d97706'; lblJoin.style.background = '#fffbeb'; }
+        if (lblLeave) { lblLeave.style.borderColor = '#cbd5e1'; lblLeave.style.background = '#fff'; }
+      } else {
+        if (box) box.style.display = 'none';
+        if (lblJoin) { lblJoin.style.borderColor = '#cbd5e1'; lblJoin.style.background = '#fff'; }
+        if (lblLeave) { lblLeave.style.borderColor = '#64748b'; lblLeave.style.background = '#f1f5f9'; }
+      }
+    }
+
+    async function confirmBatchLiveEventUpdate() {
+      const actionVal = document.querySelector('input[name="batchLiveAction"]:checked')?.value || 'join';
+      const isJoin = (actionVal === 'join');
+      const deadlineVal = document.getElementById('batchLiveDeadline')?.value.trim() || '';
+      const ids = Array.from(manageSelectedIds);
+      const btn = document.getElementById('btnConfirmBatchLiveEvent');
+      if (btn) btn.disabled = true;
+
+      try {
+        const payloadData = {
+          productIds: ids,
+          updateType: isJoin ? 'joinLiveEvent' : 'leaveLiveEvent',
+          value: isJoin ? '是' : '否'
+        };
+        if (isJoin && deadlineVal) {
+          payloadData.deadline = deadlineVal;
+        }
+
+        const res = await fetch(CONFIG.GAS_API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'batchUpdateProducts',
+            adminUserId: currentAdminUserId,
+            adminToken: currentAdminToken,
+            data: payloadData
+          })
+        });
+        const result = await res.json();
+        if (result.success) {
+          const nowStr = result.updatedAt || new Date().toLocaleString();
+          manageAllProducts.forEach(p => {
+            if (ids.includes(p.id)) {
+              p.isLiveEvent = isJoin;
+              if (isJoin) {
+                if (deadlineVal) p.deadline = deadlineVal;
+              } else {
+                p.deadline = '';
+                p.livePrice = 0;
+              }
+              p.updatedAt = nowStr;
+            }
+          });
+          if (Array.isArray(allProducts)) {
+            allProducts.forEach(p => {
+              if (ids.includes(p.id)) {
+                p.isLiveEvent = isJoin;
+                if (isJoin) {
+                  if (deadlineVal) p.deadline = deadlineVal;
+                } else {
+                  p.deadline = '';
+                  p.livePrice = 0;
+                }
+                p.updatedAt = nowStr;
+              }
+            });
+            renderProductCheckboxes();
+          }
+
+          closeBatchLiveEventModal();
+          clearManageSelection();
+          renderManageProductsList();
+          alert(`🎉 成功為 ${result.updatedCount || ids.length} 件商品${isJoin ? '加入親飛連線' : '移出親飛連線'}！買家前台活動專區已同步連動。`);
+        } else {
+          alert('設定連線活動失敗：' + (result.message || '未知錯誤'));
         }
       } catch (err) {
         alert('連線失敗：' + err.toString());
@@ -7249,32 +9488,46 @@
       if (document.getElementById('editProdId')) document.getElementById('editProdId').value = prod.id;
       if (document.getElementById('editModalProdIdBadge')) document.getElementById('editModalProdIdBadge').textContent = '#' + prod.id;
 
-      // 供應模式 (三軌模式) 標籤膠囊高亮與值設定
+      // 出貨與庫存 (雙軌模式：現貨 & 預購)
       const rawCat = String(prod.supplyMode || prod.category || '').trim();
-      let targetMode = '✈️ 親飛連線';
-      if (rawCat.includes('現貨')) {
-        targetMode = '⚡ 現貨';
-      } else if (rawCat.includes('預購')) {
-        targetMode = '📦 預購';
-      } else {
-        targetMode = '✈️ 親飛連線';
-      }
+      let targetMode = rawCat.includes('現貨') ? '⚡ 現貨' : '📦 預購';
 
       if (document.getElementById('editProdCategory')) {
         document.getElementById('editProdCategory').value = targetMode;
       }
 
-      // 精確高亮對應三軌膠囊按鈕 (絕不產生額外孤立按鈕)
+      // 🏷️ 載入該商品的次分類標籤至 editSelectedTags
+      if (Array.isArray(prod.categoryTags)) {
+        editSelectedTags = [...prod.categoryTags];
+      } else if (typeof prod.categoryTags === 'string' && prod.categoryTags.trim()) {
+        editSelectedTags = prod.categoryTags.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+      } else {
+        editSelectedTags = [];
+      }
+      renderEditSelectedTagsDisplay();
+
+      // 精確高亮對應出貨庫存雙軌膠囊按鈕
       document.querySelectorAll('#editCategoryPillsRow .cat-pill-btn').forEach(b => {
         const modeAttr = b.getAttribute('data-mode') || b.textContent.trim();
-        if (modeAttr === targetMode || (targetMode.includes('現貨') && modeAttr.includes('現貨')) ||
-            (targetMode.includes('預購') && modeAttr.includes('預購')) ||
-            (targetMode.includes('連線') && modeAttr.includes('連線'))) {
+        if ((targetMode.includes('現貨') && modeAttr.includes('現貨')) ||
+            (targetMode.includes('預購') && modeAttr.includes('預購'))) {
           b.classList.add('active');
         } else {
           b.classList.remove('active');
         }
       });
+
+      // ✈️ 親飛連線活動專案狀態與特惠價填入
+      const isLive = Boolean(prod.isLiveEvent || rawCat.includes('連線'));
+      const liveCheck = document.getElementById('editProdIsLiveEvent');
+      if (liveCheck) {
+        liveCheck.checked = isLive;
+        toggleEditLiveEvent(isLive);
+      }
+      const livePriceInp = document.getElementById('editProdLivePrice');
+      if (livePriceInp) {
+        livePriceInp.value = (prod.livePrice && Number(prod.livePrice) > 0) ? prod.livePrice : '';
+      }
 
       if (document.getElementById('editProdStatus')) document.getElementById('editProdStatus').value = prod.status || '上架中';
       if (document.getElementById('editProdName')) document.getElementById('editProdName').value = prod.name || '';
@@ -7963,12 +10216,12 @@
       renderEditImageThumbs();
     }
 
-    function handleEditLocalFilesSelected() {
+    function handleEditLocalFilesSelected(customFiles) {
       const fileInput = document.getElementById('editFileUploadInput');
       const statusText = document.getElementById('editUploadStatusText');
-      if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+      const newFiles = customFiles ? Array.from(customFiles) : ((fileInput && fileInput.files) ? Array.from(fileInput.files) : []);
+      if (!newFiles.length) return;
 
-      const newFiles = Array.from(fileInput.files);
       let loadedCount = 0;
       if (statusText) statusText.textContent = `已追加 ${newFiles.length} 張新照片待上傳`;
 
@@ -7987,7 +10240,7 @@
         };
         reader.readAsDataURL(file);
       });
-      fileInput.value = '';
+      if (fileInput) fileInput.value = '';
     }
 
     function renderEditUrlThumbs() {
@@ -8183,6 +10436,9 @@
 
         saveBtn.textContent = '⏳ 正在更新至 Google 試算表...';
 
+        const isLiveEvent = document.getElementById('editProdIsLiveEvent')?.checked || false;
+        const livePrice = Number(document.getElementById('editProdLivePrice')?.value) || 0;
+
         const payload = {
           action: 'updateProduct',
           adminUserId: currentAdminUserId,
@@ -8190,7 +10446,11 @@
           data: {
             id: pid,
             name: name,
-            category: category,
+            category: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+            supplyMode: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+            categoryTags: editSelectedTags,
+            isLiveEvent: isLiveEvent,
+            livePrice: livePrice,
             price: Number(price),
             originalPrice: (origPrice && Number(origPrice) > 0) ? Number(origPrice) : 0,
             status: status,
@@ -8202,7 +10462,7 @@
             imageUrl: finalImages[0] || '',
             imageUrls: finalImages,
             description: desc,
-            deadline: deadline,
+            deadline: isLiveEvent ? deadline : '',
             currency: cur,
             costPrice: costPrice,
             costNote: costNote,
@@ -8228,8 +10488,11 @@
             manageAllProducts[targetIndex] = {
               ...manageAllProducts[targetIndex],
               name: name,
-              category: category,
-              supplyMode: category.includes('現貨') ? '現貨' : (category.includes('預購') ? '預購' : '連線'),
+              category: category.includes('現貨') ? '⚡ 現貨' : '📦 預購',
+              supplyMode: category.includes('現貨') ? '現貨' : '預購',
+              categoryTags: Array.isArray(editSelectedTags) ? [...editSelectedTags] : [],
+              isLiveEvent: isLiveEvent,
+              livePrice: livePrice,
               price: Number(price),
               originalPrice: (origPrice && Number(origPrice) > 0) ? Number(origPrice) : 0,
               status: status,
@@ -8238,7 +10501,7 @@
               imageUrl: finalImages[0] || '',
               imageUrls: finalImages,
               description: desc,
-              deadline: deadline,
+              deadline: isLiveEvent ? deadline : '',
               currency: cur,
               costPrice: costPrice,
               costNote: costNote,
@@ -8265,6 +10528,14 @@
             }
             renderProductCheckboxes();
           }
+
+          // 寫入本地持久化分類映射快取 (跨分頁/刷新雙重保險)
+          try {
+            const mapStr = localStorage.getItem('ww_product_category_tags_map') || '{}';
+            const tagMap = JSON.parse(mapStr);
+            tagMap[pid] = Array.isArray(editSelectedTags) ? [...editSelectedTags] : [];
+            localStorage.setItem('ww_product_category_tags_map', JSON.stringify(tagMap));
+          } catch (e) {}
 
           closeEditProductModal();
           updateManageStats();
@@ -10008,7 +12279,7 @@
         <h4 id="zoomImgTitle" style="font-size: 15px; font-weight: 700; color: #0f172a;">商品圖片預覽</h4>
         <button style="border: none; background: none; font-size: 20px; cursor: pointer; color: #64748b;" onclick="closeZoomImage()">✕</button>
       </div>
-      <img id="zoomImgTarget" src="" style="width: 100%; max-height: 380px; object-fit: contain; border-radius: 8px; background: #f8fafc;">
+      <img id="zoomImgTarget" src="" alt="商品圖片預覽" style="width: 100%; max-height: 380px; object-fit: contain; border-radius: 8px; background: #f8fafc;">
     </div>
   </div>
 
