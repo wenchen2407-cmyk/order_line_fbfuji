@@ -83,7 +83,7 @@ flowchart TD
 
 ---
 
-### 階段四：正式機全自動一鍵發布、雙重文件更新與線上巡檢 (Automated Production Release)
+### 階段四：正式機全自動一鍵發布與巡檢 (Automated Production Release)
 當使用者發出**正式上線授權**後，AI 直接在背景自動執行全套上線作業（**使用者完全無需碰觸終端機**）：
 1. **自動切換並推送至【正式機】**：
    ```bash
@@ -92,22 +92,18 @@ flowchart TD
 2. **自動發布正式機 Web App 新版本**：
    ```bash
    clasp deploy --description "版本更新說明"
-   # 或指定部署 ID 更新: clasp deploy -i <PROD_DEPLOYMENT_ID> -d "版本更新說明"
    ```
-3. **自動安全切回測試機設定（防呆隔離）**：
+3. **自動推送前端代碼更新 GitHub Pages**：
    ```bash
-   cp .clasp.test.json .clasp.json
+   git add . && git commit -m "更新說明" && git push origin main
    ```
-4. **強制執行雙重文件同步更新 (Mandatory Post-Release Docs Update)**：
-   - **更新 `CHANGELOG.md`**：於檔案頂部追加本次發布之最新版本號（如 `v2.4.0`）、日期、正式機 GAS 版本號、Commit Hash 與本次新增/修改/修復之完整技術日誌。
-   - **整理並瘦身 `待辦事項總覽_系統升級藍圖.md`**：將本次已上線之項目移出待辦清單，更新總覽進度百分比，確保該文件**僅留存「未完成的系統升級規劃、未來擴充藍圖與需修改項目」**，永不堆疊已完成之歷史流水帳。
-5. **自動推送前端代碼與文檔更新至 GitHub Pages**：
-   ```bash
-   git add . && git commit -m "release: vX.X.X 版本說明與文檔更新" && git push origin main
-   ```
-6. **正式環境生產線上巡檢 (Smoke Test)**：
+4. **正式環境生產線上巡檢 (Smoke Test)**：
    - 進行線上輕量驗收，確認正式環境 API 與資料庫回顯 100% 正常。
-7. **回報正式上線完成**：向使用者呈報發布新版本號、最新端點、雙重文件更新成果與線上巡檢報告。
+5. **回報正式上線完成**：向使用者呈報發布新版本號與線上巡檢結果。
+6. **結案版本日誌與藍圖同步歸檔（強制必備）**：
+   - 待使用者於正式環境完成所有功能檢測完畢回覆確認結案後，AI **必須強制**執行以下兩份文件的同步紀錄與整理更新，並推送至 GitHub：
+     1. **更新 [`CHANGELOG.md`](file:///Users/wen/projects/Project%20LINE%20Order/CHANGELOG.md)**：全專案唯一正式版本日誌，依 SemVer 格式追加最新版本區塊，記錄發布日期、正式機 GAS Version、GitHub Commit 雜湊與詳細變更清單（Added / Changed / Fixed / Safeguards）。
+     2. **整理更新 [`待辦事項總覽_系統升級藍圖.md`](file:///Users/wen/projects/Project%20LINE%20Order/待辦事項總覽_系統升級藍圖.md)**：保持待辦清單極簡與純淨，將已驗收上線之功能從待辦區塊移出並調升進度矩陣百分比，該文件**僅留存尚未完成的升級規劃、未來擴充需求與修正藍圖**。
 
 ---
 
