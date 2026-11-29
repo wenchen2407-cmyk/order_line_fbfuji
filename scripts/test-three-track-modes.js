@@ -50,9 +50,8 @@ async function runLocalHtmlChecks() {
   // 3. product.html
   const prodHtml = fs.readFileSync(path.join(ROOT_DIR, 'product.html'), 'utf8');
   assert(prodHtml.includes('shippingExpectationBanner'), 'product.html 包含出貨期待說明條 (shippingExpectationBanner)');
-  assert(prodHtml.includes('⚡ 本商品為現貨庫存。'), 'product.html 現貨出貨說明已更新為「⚡ 本商品為現貨庫存。」');
-  assert(prodHtml.includes('📦 本商品為預購登記，預計下訂後 7-14 個工作天作業處理時間，以實際到貨時間為主。'), 'product.html 預購出貨說明已更新為指定文案');
-  assert(prodHtml.includes('✈️ 本商品為連線，採購完成後回國統一寄出。'), 'product.html 親飛連線出貨說明已更新為指定文案');
+  assert(!prodHtml.includes('⚡ 本商品為現貨庫存。'), 'product.html 現貨出貨說明已依指示移除');
+  assert(prodHtml.includes('📦 預購登記，下單後作業處理時間約7-14 個工作天，以實際到貨時間為主。'), 'product.html 預購出貨說明已更新為最新精簡文案');
   assert(prodHtml.includes('✈️ 親飛連線'), 'product.html 標籤顯示「✈️ 親飛連線」');
 
   // 4. my-orders.html
@@ -69,7 +68,8 @@ async function runLocalHtmlChecks() {
   const fIndex = fs.readFileSync(path.join(ROOT_DIR, 'src/frontend/index.html'), 'utf8');
   assert(!fIndex.includes('supply-mode-tabs-wrap'), 'src/frontend/index.html 鏡像已同步移除吸頂 Tab');
   const fProd = fs.readFileSync(path.join(ROOT_DIR, 'src/frontend/product.html'), 'utf8');
-  assert(fProd.includes('⚡ 本商品為現貨庫存。'), 'src/frontend/product.html 鏡像已同步更新最新出貨說明');
+  assert(!fProd.includes('⚡ 本商品為現貨庫存。'), 'src/frontend/product.html 鏡像已同步移除現貨出貨說明');
+  assert(fProd.includes('📦 預購登記，下單後作業處理時間約7-14 個工作天，以實際到貨時間為主。'), 'src/frontend/product.html 鏡像已同步更新最新預購出貨說明');
 }
 
 async function runBackendModulesChecks() {
@@ -129,7 +129,7 @@ async function runHttpServerChecks() {
   const pages = [
     { url: `${LOCAL_HOST}/`, key: '✈️ 親飛連線' },
     { url: `${LOCAL_HOST}/catalog.html`, key: '✈️ 親飛連線' },
-    { url: `${LOCAL_HOST}/product.html`, key: '⚡ 本商品為現貨庫存。' },
+    { url: `${LOCAL_HOST}/product.html`, key: '📦 預購登記，下單後作業處理時間約7-14 個工作天，以實際到貨時間為主。' },
     { url: `${LOCAL_HOST}/my-orders.html`, key: '✈️親飛連線' },
     { url: `${LOCAL_HOST}/admin-card-generator.html`, key: '✈️ 親飛連線' }
   ];

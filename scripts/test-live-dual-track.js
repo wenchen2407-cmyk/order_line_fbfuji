@@ -125,6 +125,9 @@ test('product.html 商品詳情頁支援親飛連線專屬標籤與出貨說明 
   assert(html.includes("catElem.textContent = '✈️ 親飛連線'"), '缺少親飛連線標籤文字');
   assert(html.includes("shipBanner.style.display = 'none';"), '連線商品應依指示隱藏出貨說明橫幅');
   assert(html.includes('isLive && Number(currentProduct.livePrice) > 0'), '缺少連線特惠價計算連動');
+  assert(!html.includes('⚡ 本商品為現貨庫存。'), '現貨出貨說明已依指示移除');
+  assert(html.includes('📦 預購登記，下單後作業處理時間約7-14 個工作天，以實際到貨時間為主。'), '預購出貨說明已更新為最新精簡文案');
+  assert(html.includes("if (isLive || mode === '現貨')"), '現貨與親飛連線均隱藏出貨說明橫幅');
 });
 
 // ----------------------------------------------------------------------

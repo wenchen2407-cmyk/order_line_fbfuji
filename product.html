@@ -1644,21 +1644,16 @@
       // 出貨時間說明區塊 (降低買家催單期待)
       const shipBanner = document.getElementById('shippingExpectationBanner');
       if (shipBanner) {
-        if (isLive) {
-          // ✈️ 親飛連線商品：依指示隱藏此出貨說明橫幅
+        if (isLive || mode === '現貨') {
+          // ✈️ 親飛連線商品 與 ⚡ 現貨商品：依指示隱藏此出貨說明橫幅
           shipBanner.style.display = 'none';
-        } else if (mode === '現貨') {
-          shipBanner.style.display = 'flex';
-          shipBanner.style.background = '#ecfdf5';
-          shipBanner.style.color = '#065f46';
-          shipBanner.style.border = '1px solid #a7f3d0';
-          shipBanner.innerHTML = '<div>⚡ 本商品為現貨庫存。</div>';
         } else {
+          // 📦 預購登記商品：顯示專屬處理時間提示
           shipBanner.style.display = 'flex';
           shipBanner.style.background = '#eff6ff';
           shipBanner.style.color = '#1e40af';
           shipBanner.style.border = '1px solid #bfdbfe';
-          shipBanner.innerHTML = '<div>📦 本商品為預購登記，預計下訂後 7-14 個工作天作業處理時間，以實際到貨時間為主。</div>';
+          shipBanner.innerHTML = '<div>📦 預購登記，下單後作業處理時間約7-14 個工作天，以實際到貨時間為主。</div>';
         }
       }
 
