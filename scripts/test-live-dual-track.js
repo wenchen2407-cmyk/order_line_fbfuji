@@ -189,5 +189,7 @@ const TEST_GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPC
 
   if (passCount !== totalCount) {
     process.exit(1);
+  } else {
+    process.exit(0);
   }
 })();

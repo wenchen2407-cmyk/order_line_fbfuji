@@ -919,6 +919,18 @@
 
         <span id="productCategory" class="product-tag" style="display: none;"></span>
         <h1 id="productTitle" class="product-title">載入商品資料中...</h1>
+
+        <!-- 🔥 限時特價優惠倒數橫幅 (與結單搶購時間徹底分離：到期自動恢復原價，不停止收單) -->
+        <div id="promoBanner" style="display: none; background: linear-gradient(135deg, #fff1f2, #ffe4e6); border: 1.5px solid #fda4af; border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; color: #9f1239;">
+          <div style="display: flex; flex-direction: column; width: 100%; gap: 3px; align-items: flex-start; text-align: left;">
+            <div style="font-size: 13.5px; font-weight: 800; line-height: 1.4; color: #be123c;" id="promoExactLine">
+              🔥 限時優惠至：--
+            </div>
+            <div style="font-size: 12.5px; font-weight: 600; line-height: 1.4; color: #9f1239; padding-left: 4px;" id="promoCountdownLine">
+            </div>
+          </div>
+        </div>
+
         <div class="price-box">
           <span class="current-price" id="productPrice">NT$ ---</span>
           <span class="original-price" id="originalPrice" style="display: none;">NT$ ---</span>
@@ -1066,7 +1078,7 @@
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
@@ -1077,7 +1089,7 @@
     const _envParam = (new URLSearchParams(window.location.search)).get('env');
     const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
 
-    const APP_VER = '20261118_v1';
+    const APP_VER = '20261202_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1269,6 +1281,91 @@
     let orderDeadlineDate = null;
     let countdownTimer = null;
     let isDeadlineExpired = false;
+    let promoEndDate = null;
+    let promoCountdownTimer = null;
+    let wasPromoActiveState = false;
+
+    function isProductPromoCurrentlyActive(prod) {
+      if (!prod) return false;
+      const pPrice = Number(prod.promoPrice) || 0;
+      if (pPrice <= 0) return false;
+      const pEndStr = prod.promoEndTime ? String(prod.promoEndTime).trim() : '';
+      if (!pEndStr) return true;
+      const parsedEnd = parseDeadline(pEndStr);
+      if (!parsedEnd) return true;
+      return new Date() <= parsedEnd;
+    }
+
+    function initPromoCountdown(prod) {
+      if (promoCountdownTimer) {
+        clearInterval(promoCountdownTimer);
+        promoCountdownTimer = null;
+      }
+      const pPrice = prod ? (Number(prod.promoPrice) || 0) : 0;
+      const pEndStr = (prod && prod.promoEndTime) ? String(prod.promoEndTime).trim() : '';
+      promoEndDate = (pPrice > 0 && pEndStr) ? parseDeadline(pEndStr) : null;
+      wasPromoActiveState = isProductPromoCurrentlyActive(prod);
+
+      updatePromoCountdownUI();
+      if (promoEndDate) {
+        promoCountdownTimer = setInterval(updatePromoCountdownUI, 1000);
+      }
+    }
+
+    function updatePromoCountdownUI() {
+      const banner = document.getElementById('promoBanner');
+      const exactEl = document.getElementById('promoExactLine');
+      const countEl = document.getElementById('promoCountdownLine');
+      if (!banner || !exactEl || !countEl || !currentProduct) return;
+
+      const pPrice = Number(currentProduct.promoPrice) || 0;
+      if (pPrice <= 0) {
+        banner.style.display = 'none';
+        return;
+      }
+
+      // 無設定結束時間的常駐特價
+      if (!promoEndDate) {
+        banner.style.display = 'block';
+        exactEl.textContent = '🔥 限時特價優惠進行中';
+        countEl.style.display = 'none';
+        return;
+      }
+
+      const now = new Date();
+      if (now > promoEndDate) {
+        // 特價時間已過：隱藏優惠橫幅，且若剛跨過到期秒數，立即刷新頁面價格回退至原售價（不鎖單！）
+        banner.style.display = 'none';
+        if (wasPromoActiveState) {
+          wasPromoActiveState = false;
+          if (promoCountdownTimer) {
+            clearInterval(promoCountdownTimer);
+            promoCountdownTimer = null;
+          }
+          renderProductUI();
+        }
+        return;
+      }
+
+      wasPromoActiveState = true;
+      banner.style.display = 'block';
+      const pad = n => String(n).padStart(2, '0');
+      const slashDateStr = `${promoEndDate.getFullYear()}/${pad(promoEndDate.getMonth() + 1)}/${pad(promoEndDate.getDate())} ${pad(promoEndDate.getHours())}:${pad(promoEndDate.getMinutes())}`;
+      exactEl.textContent = `🔥 限時優惠至：${slashDateStr}`;
+
+      const diffMs = Math.max(0, promoEndDate - now);
+      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+
+      countEl.style.display = 'block';
+      if (days > 0) {
+        countEl.textContent = `倒數 ${days} 天 ${pad(hours)} 小時 ${pad(mins)} 分（到期恢復原價）`;
+      } else {
+        countEl.textContent = `倒數 ${pad(hours)} 小時 ${pad(mins)} 分 ${pad(secs)} 秒（到期恢復原價）`;
+      }
+    }
 
     function initDeadlineCountdown(deadlineStr) {
       if (countdownTimer) clearInterval(countdownTimer);
@@ -1670,6 +1767,19 @@
         priceNum = livePriceVal;
       }
 
+      // 🔥 若商品處於限時特價優惠有效期間，優先套用限時特惠價；過期則自動恢復原售價
+      initPromoCountdown(currentProduct);
+      const isPromoActiveNow = isProductPromoCurrentlyActive(currentProduct);
+      if (isPromoActiveNow) {
+        const promoPriceVal = Number(currentProduct.promoPrice);
+        if (!origPriceNum || origPriceNum < rawPriceNum) {
+          origPriceNum = rawPriceNum;
+        }
+        priceNum = promoPriceVal;
+      }
+
+      window.currentActiveDiscountDiff = (rawPriceNum > priceNum) ? (rawPriceNum - priceNum) : 0;
+
       document.getElementById('productPrice').textContent = `NT$ ${priceNum.toLocaleString()}`;
 
       // 專櫃原價：若沒填原價、或原價<=售價，則隱藏不顯示
@@ -1740,13 +1850,17 @@
     }
 
     function renderSingleTierSpecs(currentProduct, priceNum, stockNum) {
-      // 規格資料標準化 Helper
+      const discountDiff = Number(window.currentActiveDiscountDiff) || 0;
+      // 規格資料標準化 Helper (支援限時特價與連線價連動折減，到期自動恢復原規格價)
       function normalizeSpecItem(s, defaultPrice, defaultStock) {
         if (typeof s === 'object' && s !== null) {
           const isUnlim = Boolean(s.isUnlimited || Number(s.stock) >= 9999);
+          const rawSPrice = Number(s.price) || (Number(currentProduct.price) || defaultPrice);
+          const effSPrice = discountDiff > 0 ? Math.max(1, rawSPrice - discountDiff) : rawSPrice;
           return {
             name: s.name || '單一規格',
-            price: Number(s.price) || defaultPrice,
+            rawPrice: rawSPrice,
+            price: effSPrice,
             stock: isUnlim ? 9999 : (Number(s.stock) || 0),
             isUnlimited: isUnlim
           };
@@ -1754,6 +1868,7 @@
         const isUnlim = Boolean(Number(defaultStock) >= 9999);
         return {
           name: String(s || '單一規格'),
+          rawPrice: Number(currentProduct.price) || defaultPrice,
           price: defaultPrice,
           stock: isUnlim ? 9999 : (Number(defaultStock) || 0),
           isUnlimited: isUnlim
@@ -1831,16 +1946,20 @@
       if (label1) label1.querySelector('span').textContent = dim1Name;
       if (label2) label2.querySelector('span').textContent = dim2Name;
 
-      // 正規化 variants
+      // 正規化 variants (支援限時特價與連線價折減連動)
+      const discountDiff = Number(window.currentActiveDiscountDiff) || 0;
       const rawSpecs = (product.specs && product.specs.length > 0) ? product.specs : [];
       const variants = rawSpecs.map(s => {
         if (typeof s === 'object' && s) {
           const isUnlim = Boolean(s.isUnlimited || Number(s.stock) >= 9999);
+          const rawSPrice = (s.price !== undefined && !isNaN(Number(s.price)) && Number(s.price) > 0) ? Number(s.price) : (Number(product.price) || defaultPrice);
+          const effSPrice = discountDiff > 0 ? Math.max(1, rawSPrice - discountDiff) : rawSPrice;
           return {
             name: String(s.name || ''),
             dim1: String(s.dim1 || '').trim(),
             dim2: String(s.dim2 || '').trim(),
-            price: (s.price !== undefined && !isNaN(Number(s.price)) && Number(s.price) > 0) ? Number(s.price) : defaultPrice,
+            rawPrice: rawSPrice,
+            price: effSPrice,
             stock: isUnlim ? 9999 : (Number(s.stock) || 0),
             isUnlimited: isUnlim
           };
@@ -1995,10 +2114,10 @@
       const specPrice = Number(variantObj.price) || (Number(currentProduct.price) || 0);
       document.getElementById('productPrice').textContent = `NT$ ${specPrice.toLocaleString()}`;
 
-      const origPriceNum = Number(currentProduct.originalPrice) || 0;
+      const refOrigPrice = Math.max(Number(currentProduct.originalPrice) || 0, Number(variantObj.rawPrice) || 0);
       const origPriceElem = document.getElementById('originalPrice');
-      if (origPriceNum > 0 && origPriceNum > specPrice) {
-        origPriceElem.textContent = `NT$ ${origPriceNum.toLocaleString()}`;
+      if (refOrigPrice > 0 && refOrigPrice > specPrice) {
+        origPriceElem.textContent = `NT$ ${refOrigPrice.toLocaleString()}`;
         origPriceElem.style.display = 'inline';
       } else {
         origPriceElem.style.display = 'none';
@@ -2026,11 +2145,11 @@
       const specPrice = Number(specObj.price) || (Number(currentProduct.price) || 0);
       document.getElementById('productPrice').textContent = `NT$ ${specPrice.toLocaleString()}`;
 
-      // 專櫃原價比對
-      const origPriceNum = Number(currentProduct.originalPrice) || 0;
+      // 專櫃原價或特價前原售價比對
+      const refOrigPrice = Math.max(Number(currentProduct.originalPrice) || 0, Number(specObj.rawPrice) || 0);
       const origPriceElem = document.getElementById('originalPrice');
-      if (origPriceNum > 0 && origPriceNum > specPrice) {
-        origPriceElem.textContent = `NT$ ${origPriceNum.toLocaleString()}`;
+      if (refOrigPrice > 0 && refOrigPrice > specPrice) {
+        origPriceElem.textContent = `NT$ ${refOrigPrice.toLocaleString()}`;
         origPriceElem.style.display = 'inline';
       } else {
         origPriceElem.style.display = 'none';
@@ -2576,6 +2695,9 @@
       if (currentUser && currentUser.pictureUrl && !currentUser.pictureUrl.includes('placeholder')) {
         params.set('avatar', currentUser.pictureUrl);
       }
+      if (_envParam) {
+        params.set('env', _envParam);
+      }
       params.set('v', APP_VER);
       const queryStr = params.toString() ? `?${params.toString()}` : '';
 
@@ -2600,6 +2722,9 @@
       }
       if (currentUser && currentUser.pictureUrl && !currentUser.pictureUrl.includes('placeholder')) {
         params.set('avatar', currentUser.pictureUrl);
+      }
+      if (_envParam) {
+        params.set('env', _envParam);
       }
       params.set('v', APP_VER);
       const queryStr = params.toString() ? `?${params.toString()}` : '';
@@ -2627,6 +2752,9 @@
       if (uid) params.set('uid', uid);
       if (name) params.set('name', name);
       if (avatar) params.set('avatar', avatar);
+      if (_envParam) {
+        params.set('env', _envParam);
+      }
       params.set('v', APP_VER);
       params.set('t', Date.now());
 

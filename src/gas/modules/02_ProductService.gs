@@ -16,6 +16,41 @@
     const sheet = ss.getSheetByName(SHEET_NAMES.PRODUCTS);
     if (!sheet) return { success: false, message: '尚未初始化商品表' };
 
+    // 預先載入系統設定與有效自訂品類集合，讓歷史已刪除的廢棄分類在讀取當下即 100% 自動過濾同步
+    const settings = getSystemSettings().data || {};
+    let hasCustomTreeConfig = false;
+    const validCategoryTagsSet = new Set();
+    const cleanTagKey = s => String(s || '').replace(/[^一-龥a-zA-Z0-9]/g, '');
+    if (settings && settings.CATEGORY_TREE_CONFIG) {
+      try {
+        const parsedTree = (typeof settings.CATEGORY_TREE_CONFIG === 'string')
+          ? JSON.parse(settings.CATEGORY_TREE_CONFIG)
+          : settings.CATEGORY_TREE_CONFIG;
+        if (Array.isArray(parsedTree)) {
+          hasCustomTreeConfig = true;
+          parsedTree.forEach(cat => {
+            if (!cat || cat.isSystem || cat.id === 'cat_all' || cat.name === '🌟 全部商品' || cat.name === '全部商品') return;
+            const pName = String(cat.name || '').trim();
+            if (pName) {
+              validCategoryTagsSet.add(pName);
+              const cp = cleanTagKey(pName);
+              if (cp) validCategoryTagsSet.add(cp);
+            }
+            if (Array.isArray(cat.subs)) {
+              cat.subs.forEach(s => {
+                const subName = String(s || '').trim();
+                if (subName && subName !== '全部' && subName !== '全部商品') {
+                  validCategoryTagsSet.add(subName);
+                  const cs = cleanTagKey(subName);
+                  if (cs) validCategoryTagsSet.add(cs);
+                }
+              });
+            }
+          });
+        }
+      } catch (e) { }
+    }
+
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
     const products = [];
@@ -92,18 +127,26 @@
         const createdAtStr = row[10] ? formatDeadlineStr(row[10]) : '';
         const updatedAtStr = row[21] ? formatDeadlineStr(row[21]) : (createdAtStr || '');
 
-        // 🏷️ 雙層品類系統支援：讀取第 23 欄 (Col W) 之商品分類標籤
+        // 🏷️ 雙層品類系統支援：讀取第 23 欄 (Col W) 之商品分類標籤 (自動對齊現存分類管理字典，即時濾除已刪除分類與系統供應標籤)
+        const legacySupplyPills = ['⚡ 現貨', '📦 預購', '✈️ 親飛連線', '全部', '全部商品', '🌟 全部商品'];
+        const isTagAllowed = t => {
+          if (!t || legacySupplyPills.includes(t)) return false;
+          if (!hasCustomTreeConfig) return true;
+          if (validCategoryTagsSet.has(t)) return true;
+          const ct = cleanTagKey(t);
+          return Boolean(ct && validCategoryTagsSet.has(ct));
+        };
         let categoryTags = [];
         if (row[22]) {
           try {
             const parsedTags = JSON.parse(row[22]);
             if (Array.isArray(parsedTags)) {
-              categoryTags = parsedTags.map(t => String(t).trim()).filter(Boolean);
+              categoryTags = parsedTags.map(t => String(t).trim()).filter(isTagAllowed);
             } else if (typeof parsedTags === 'string') {
-              categoryTags = parsedTags.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+              categoryTags = parsedTags.split(/[,，]/).map(t => t.trim()).filter(isTagAllowed);
             }
           } catch (e) {
-            categoryTags = String(row[22]).split(/[,，]/).map(t => t.trim()).filter(Boolean);
+            categoryTags = String(row[22]).split(/[,，]/).map(t => t.trim()).filter(isTagAllowed);
           }
         }
 
@@ -126,6 +169,12 @@
         const hasLivePrice = livePriceVal !== undefined && livePriceVal !== '' && !isNaN(Number(livePriceVal)) && Number(livePriceVal) > 0;
         const livePrice = hasLivePrice ? Number(livePriceVal) : 0;
 
+        // 🔥 限時特價優惠屬性：讀取第 26 欄 (Col Z) 限時特惠價 與 第 27 欄 (Col AA) 特價結束時間
+        const promoPriceVal = row.length > 25 ? row[25] : '';
+        const hasPromoPrice = promoPriceVal !== undefined && promoPriceVal !== '' && !isNaN(Number(promoPriceVal)) && Number(promoPriceVal) > 0;
+        const promoPrice = hasPromoPrice ? Number(promoPriceVal) : 0;
+        const promoEndTime = (row.length > 26 && row[26]) ? formatDeadlineStr(row[26]) : '';
+
         const prodItem = {
           id: row[0],
           name: row[1],
@@ -135,6 +184,8 @@
           categoryTags: categoryTags, // 🏷️ Col W: 勾選之次分類 (陣列)
           isLiveEvent: isLiveEvent,   // ✈️ Col X: 是否加入親飛連線專案 (布林)
           livePrice: livePrice,       // 💰 Col Y: 連線專屬特惠價 (若為0表示沿用一般售價)
+          promoPrice: promoPrice,     // 🔥 Col Z: 限時特惠價 (到期自動回退一般售價)
+          promoEndTime: promoEndTime, // ⏳ Col AA: 特價結束時間 (選填)
           originalPrice: hasOrigPrice ? Number(origPriceVal) : 0,
           price: basePrice,
           stock: baseStock,
@@ -167,7 +218,6 @@
       }
     }
 
-    const settings = getSystemSettings().data || {};
     return { success: true, data: products, settings: settings };
   }
 
@@ -379,12 +429,13 @@
       if (chosenMode.includes('現貨')) chosenMode = '⚡ 現貨';
       else chosenMode = '📦 預購';
 
-      // 🏷️ 雙層品類系統支援：處理第 23 欄 (Col W) 之商品分類標籤 (可傳入陣列或字串)
+      // 🏷️ 雙層品類系統支援：處理第 23 欄 (Col W) 之商品分類標籤 (可傳入陣列或字串，剔除系統供應標籤)
+      const legacySupplyPills = ['⚡ 現貨', '📦 預購', '✈️ 親飛連線', '全部', '全部商品', '🌟 全部商品'];
       let tagsToStore = '';
       if (Array.isArray(data.categoryTags)) {
-        tagsToStore = data.categoryTags.map(t => String(t).trim()).filter(Boolean).join(', ');
+        tagsToStore = data.categoryTags.map(t => String(t).trim()).filter(t => t && !legacySupplyPills.includes(t)).join(', ');
       } else if (typeof data.categoryTags === 'string') {
-        tagsToStore = data.categoryTags.trim();
+        tagsToStore = data.categoryTags.split(/[,，]/).map(t => t.trim()).filter(t => t && !legacySupplyPills.includes(t)).join(', ');
       }
 
       // ✈️ 親飛連線活動專案支援：處理第 24 欄 (Col X) 連線狀態 與 第 25 欄 (Col Y) 連線特惠價
@@ -392,13 +443,22 @@
       const isLiveEventToStore = isLiveEvent ? '是' : '否';
       const livePriceVal = (isLiveEvent && data.livePrice && Number(data.livePrice) > 0) ? Number(data.livePrice) : '';
 
-      // 確保試算表欄位數至少達 25 欄並補齊表頭
+      // 🔥 限時特價優惠支援：處理第 26 欄 (Col Z) 限時特惠價 與 第 27 欄 (Col AA) 特價結束時間
+      const promoPriceVal = (data.promoPrice && Number(data.promoPrice) > 0) ? Number(data.promoPrice) : '';
+      const promoEndTimeVal = (promoPriceVal && data.promoEndTime) ? String(data.promoEndTime).trim() : '';
+
+      // 確保試算表欄位數至少達 25 / 27 欄並補齊表頭
       if (sheet.getMaxColumns() < 25) {
         sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
+      }
+      if (sheet.getMaxColumns() < 27) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 27 - sheet.getMaxColumns());
       }
       if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
       if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
       if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
+      if (sheet.getRange(1, 26).getValue() === '') sheet.getRange(1, 26).setValue('限時特惠價');
+      if (sheet.getRange(1, 27).getValue() === '') sheet.getRange(1, 27).setValue('特價結束時間');
 
       sheet.appendRow([
         pid,
@@ -425,8 +485,13 @@
         Utilities.formatDate(now, 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss'), // 欄位 22 (V): 最後更新時間
         tagsToStore,                 // 欄位 23 (W): 所屬品類標籤 (逗號分隔字串)
         isLiveEventToStore,          // 欄位 24 (X): 連線活動狀態 (是 / 否)
-        livePriceVal                 // 欄位 25 (Y): 連線特惠價 (NT$)
+        livePriceVal,                // 欄位 25 (Y): 連線特惠價 (NT$)
+        promoPriceVal,               // 欄位 26 (Z): 限時特惠價 (NT$)
+        promoEndTimeVal              // 欄位 27 (AA): 特價結束時間
       ]);
+      const appendedRow = sheet.getLastRow();
+      if (data.deadline) sheet.getRange(appendedRow, 15).setNumberFormat('@').setValue(String(data.deadline).trim());
+      if (promoEndTimeVal) sheet.getRange(appendedRow, 27).setNumberFormat('@').setValue(promoEndTimeVal);
 
       SpreadsheetApp.flush();
 
@@ -452,9 +517,11 @@
           costPrice: Number(data.costPrice) || 0,
           costNote: data.costNote || '',
           deadline: data.deadline ? String(data.deadline).trim() : '',
-          categoryTags: Array.isArray(data.categoryTags) ? data.categoryTags : (tagsToStore ? tagsToStore.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []),
+          categoryTags: tagsToStore ? tagsToStore.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : [],
           isLiveEvent: isLiveEvent,
           livePrice: Number(livePriceVal) || 0,
+          promoPrice: Number(promoPriceVal) || 0,
+          promoEndTime: promoEndTimeVal,
           createdAt: Utilities.formatDate(now, 'Asia/Taipei', 'yyyy-MM-dd HH:mm'),
           updatedAt: Utilities.formatDate(now, 'Asia/Taipei', 'yyyy-MM-dd HH:mm')
         }
@@ -600,15 +667,20 @@
 
       const statusVal = data.status === '已下架' ? '已下架' : '上架中';
 
-      // 確保欄位至少有 25 欄並補齊表頭
+      // 確保欄位至少有 25 / 27 欄並補齊表頭
       if (sheet.getMaxColumns() < 25) {
         sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
+      }
+      if (sheet.getMaxColumns() < 27) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 27 - sheet.getMaxColumns());
       }
       if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
       if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
       if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
+      if (sheet.getRange(1, 26).getValue() === '') sheet.getRange(1, 26).setValue('限時特惠價');
+      if (sheet.getRange(1, 27).getValue() === '') sheet.getRange(1, 27).setValue('特價結束時間');
 
-      // 更新各欄位 (嚴格對齊 25 欄規格)
+      // 更新各欄位 (嚴格對齊 27 欄規格)
       sheet.getRange(rowIndex, 2).setValue(String(data.name || '').trim()); // B: 商品名稱
       let updateMode = String(data.supplyMode || data.category || '').trim();
       if (updateMode.includes('現貨')) updateMode = '⚡ 現貨';
@@ -629,7 +701,9 @@
       }
       sheet.getRange(rowIndex, 13).setValue(data.costNote || ''); // M: 採購備註說明
       sheet.getRange(rowIndex, 14).setValue(JSON.stringify(imagesArray)); // N: 所有圖片清單
-      sheet.getRange(rowIndex, 15).setValue(data.deadline ? String(data.deadline).trim() : ''); // O: 連線結單時間
+      const dlRange = sheet.getRange(rowIndex, 15);
+      dlRange.setNumberFormat('@');
+      dlRange.setValue(data.deadline ? String(data.deadline).trim() : ''); // O: 指定結單時間
       sheet.getRange(rowIndex, 16).setValue(cur); // P: 採購幣別
       sheet.getRange(rowIndex, 17).setValue(preTax); // Q: 原幣稅前金額
       sheet.getRange(rowIndex, 18).setValue(tax); // R: 稅金(原幣)
@@ -638,13 +712,14 @@
       sheet.getRange(rowIndex, 21).setValue(shipRate); // U: 國際運費單價
       sheet.getRange(rowIndex, 22).setValue(nowStr); // V: 最後更新時間
 
-      // 🏷️ 雙層品類系統支援：更新第 23 欄 (Col W) 之商品分類標籤
+      // 🏷️ 雙層品類系統支援：更新第 23 欄 (Col W) 之商品分類標籤 (剔除系統供應模式標籤)
       if (data.categoryTags !== undefined) {
+        const legacySupplyPills = ['⚡ 現貨', '📦 預購', '✈️ 親飛連線', '全部', '全部商品', '🌟 全部商品'];
         let updateTags = '';
         if (Array.isArray(data.categoryTags)) {
-          updateTags = data.categoryTags.map(t => String(t).trim()).filter(Boolean).join(', ');
+          updateTags = data.categoryTags.map(t => String(t).trim()).filter(t => t && !legacySupplyPills.includes(t)).join(', ');
         } else if (typeof data.categoryTags === 'string') {
-          updateTags = data.categoryTags.trim();
+          updateTags = data.categoryTags.split(/[,，]/).map(t => t.trim()).filter(t => t && !legacySupplyPills.includes(t)).join(', ');
         }
         sheet.getRange(rowIndex, 23).setValue(updateTags);
       }
@@ -657,6 +732,18 @@
       if (data.livePrice !== undefined) {
         const lp = (data.livePrice && Number(data.livePrice) > 0) ? Number(data.livePrice) : '';
         sheet.getRange(rowIndex, 25).setValue(lp);
+      }
+
+      // 🔥 限時特價優惠支援：更新第 26 欄 (Col Z) 限時特惠價 與 第 27 欄 (Col AA) 特價結束時間
+      if (data.promoPrice !== undefined) {
+        const pp = (data.promoPrice && Number(data.promoPrice) > 0) ? Number(data.promoPrice) : '';
+        sheet.getRange(rowIndex, 26).setValue(pp);
+      }
+      if (data.promoEndTime !== undefined) {
+        const pet = (data.promoPrice && Number(data.promoPrice) > 0 && data.promoEndTime) ? String(data.promoEndTime).trim() : '';
+        const petRange = sheet.getRange(rowIndex, 27);
+        petRange.setNumberFormat('@');
+        petRange.setValue(pet);
       }
 
       SpreadsheetApp.flush();
@@ -708,13 +795,18 @@
       const lastRow = sheet.getLastRow();
       if (lastRow <= 1) return { success: false, message: '商品清單為空' };
 
-      // 確保至少有 25 欄以容納 Col W (分類), Col X (連線活動狀態), Col Y (連線特惠價)
+      // 確保至少有 25 / 27 欄以容納 Col W~AA
       if (sheet.getMaxColumns() < 25) {
         sheet.insertColumnsAfter(sheet.getMaxColumns(), 25 - sheet.getMaxColumns());
+      }
+      if (sheet.getMaxColumns() < 27) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), 27 - sheet.getMaxColumns());
       }
       if (sheet.getRange(1, 23).getValue() === '') sheet.getRange(1, 23).setValue('分類');
       if (sheet.getRange(1, 24).getValue() === '') sheet.getRange(1, 24).setValue('連線活動狀態');
       if (sheet.getRange(1, 25).getValue() === '') sheet.getRange(1, 25).setValue('連線特惠價');
+      if (sheet.getRange(1, 26).getValue() === '') sheet.getRange(1, 26).setValue('限時特惠價');
+      if (sheet.getRange(1, 27).getValue() === '') sheet.getRange(1, 27).setValue('特價結束時間');
 
       const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss');
       const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();

@@ -1221,7 +1221,7 @@
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbzHdEBRN4OsqvXECkypDGvt_NHOjlAxet_9KP3LeaBJgzRlt478i-qhwDl7WmxcdGch/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
@@ -1232,7 +1232,7 @@
     const _envParam = (new URLSearchParams(window.location.search)).get('env');
     const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
 
-    const APP_VER = '20261118_v1';
+    const APP_VER = '20261202_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',

@@ -76,7 +76,8 @@
 
       let targetSpecObj = null;
       let targetSpecIndex = -1;
-      let unitPrice = Number(targetProduct[4]); // 預設為主商品售價
+      const rawBasePrice = Number(targetProduct[4]) || 0; // 一般原售價 (Col E)
+      let unitPrice = rawBasePrice;
 
       // ✈️ 親飛連線專案特惠價判定：若商品啟用連線且填寫特惠價，優先採用連線特惠價
       const isLiveProd = targetProduct[23] === '是' || targetProduct[23] === true || String(targetProduct[23]).toLowerCase() === 'true';
@@ -84,6 +85,26 @@
       if (isLiveProd && livePriceVal > 0) {
         unitPrice = livePriceVal;
       }
+
+      // 🔥 限時特價優惠判定：優先檢查 Col Z (限時特惠價) 與 Col AA (特價結束時間)
+      // 到期後不阻擋下單，自動失效並恢復一般售價 (或有效連線價)
+      const promoPriceVal = (targetProduct.length > 25 && targetProduct[25] !== undefined && targetProduct[25] !== '') ? Number(targetProduct[25]) : 0;
+      const promoEndStr = (targetProduct.length > 26 && targetProduct[26]) ? formatDeadlineStr(targetProduct[26]) : '';
+      let isPromoActive = false;
+      if (promoPriceVal > 0) {
+        if (promoEndStr) {
+          const promoEndDate = new Date(promoEndStr.replace(/-/g, '/'));
+          isPromoActive = !isNaN(promoEndDate.getTime()) && (new Date() <= promoEndDate);
+        } else {
+          isPromoActive = true;
+        }
+      }
+      if (isPromoActive) {
+        unitPrice = promoPriceVal;
+      }
+
+      const effectiveMainPrice = unitPrice;
+      const discountDiff = (rawBasePrice > effectiveMainPrice) ? (rawBasePrice - effectiveMainPrice) : 0;
 
       if (Array.isArray(specsList)) {
         for (let s = 0; s < specsList.length; s++) {
@@ -94,7 +115,8 @@
             targetSpecIndex = s;
             if (item && typeof item === 'object') {
               if (item.price !== undefined && !isNaN(Number(item.price)) && Number(item.price) > 0) {
-                unitPrice = Number(item.price);
+                const specRawPrice = Number(item.price);
+                unitPrice = discountDiff > 0 ? Math.max(1, specRawPrice - discountDiff) : specRawPrice;
               }
             }
             break;

@@ -5,7 +5,7 @@
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
     (function() {
-      const APP_VER = '20261118_v1';
+      const APP_VER = '20261202_v1';
       function appendVersion(target, searchStr) {
         let [path, q] = target.split('?');
         let params = new URLSearchParams(q || '');
@@ -577,6 +577,87 @@
     .card-badge.badge-soldout {
       background: #ef4444 !important;
       color: #ffffff !important;
+    }
+
+    /* ⏰ 結單時間移至商品卡圖片右下方，防遮擋防重疊 */
+    .card-deadline-bottom-right {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      max-width: calc(100% - 16px);
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: #fde047;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 2;
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+
+    /* 🔥 圖片右上角限時特價角標 (與左上狀態標籤、右下結單時間完全分區零碰撞) */
+    .card-promo-top-right {
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #ffffff;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      box-shadow: 0 2px 6px rgba(190, 18, 60, 0.28);
+      z-index: 2;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* 🔥 卡片文字區限時優惠期限微標籤 */
+    .card-promo-time-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      width: fit-content;
+      max-width: 100%;
+      background: #fff1f2;
+      color: #be123c;
+      border: 1px solid #fecdd3;
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 480px) {
+      .card-deadline-bottom-right {
+        right: 6px;
+        bottom: 6px;
+        max-width: calc(100% - 12px);
+        font-size: 10px;
+        padding: 2px 6px;
+      }
+      .card-promo-top-right {
+        right: 6px;
+        top: 6px;
+        font-size: 9.5px;
+        padding: 2px 6px;
+      }
+      .card-promo-time-tag {
+        font-size: 10px;
+        padding: 1.5px 5px;
+      }
     }
 
     .card-body {
@@ -1210,7 +1291,7 @@
   <script>
     // ======= 雙軌後端環境自動分流 (正式營運 vs 本機測試實體隔離) =======
     const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
+    const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
@@ -1221,7 +1302,7 @@
     const _envParam = (new URLSearchParams(window.location.search)).get('env');
     const USE_TEST_ENV = (_envParam === 'test') || (IS_LOCAL_DEV && _envParam !== 'prod');
 
-    const APP_VER = '20261118_v1';
+    const APP_VER = '20261202_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1270,6 +1351,14 @@
     // 🚀 動態母分類清單計算：若有進行中的親飛連線商品或使用者正選中連線，自動在左側母分類清單置入「✈️ 親飛連線」
     function getEffectiveCategoryData() {
       let list = Array.isArray(categoryData) ? [...categoryData] : [];
+      if (!list.some(c => c && (c.id === 'cat_all' || c.name === '🌟 全部商品' || c.name === '全部商品'))) {
+        list.unshift({
+          id: 'cat_all',
+          name: '🌟 全部商品',
+          isSystem: true,
+          subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購']
+        });
+      }
       
       const hashStr = (typeof window !== 'undefined' ? (window.location.hash || '') : '');
       const savedParent = (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('buyer_active_parent') || '') : '');
@@ -1284,6 +1373,14 @@
 
       const liveCatExists = list.some(c => c.name.includes('親飛連線') || c.id === 'cat_live_event');
       if ((hasLiveProducts || isTargetingLive) && !liveCatExists) {
+        const validCustomTags = new Set();
+        list.forEach(c => {
+          if (!c || c.isSystem || c.name === '🌟 全部商品' || c.name === '全部商品') return;
+          if (c.name) validCustomTags.add(String(c.name).trim());
+          (c.subs || []).forEach(s => {
+            if (s && s !== '全部' && s !== '全部商品') validCustomTags.add(String(s).trim());
+          });
+        });
         const liveTags = new Set();
         if (Array.isArray(allProducts)) {
           allProducts.forEach(p => {
@@ -1292,7 +1389,9 @@
               const tags = Array.isArray(p.categoryTags) ? p.categoryTags : (p.categoryTags ? String(p.categoryTags).split(/[,，]/) : []);
               tags.forEach(t => {
                 const clean = t.trim();
-                if (clean && clean !== '全部' && clean !== '親飛連線') liveTags.add(clean);
+                if (clean && clean !== '全部' && clean !== '親飛連線' && validCustomTags.has(clean)) {
+                  liveTags.add(clean);
+                }
               });
             }
           });
@@ -2460,9 +2559,10 @@
       paginatedProducts.forEach(prod => {
         const card = document.createElement('a');
         card.className = 'prod-card';
-        // 點擊卡片跳轉至下單頁，帶入 p 與 uid 及防快取版本號
+        // 點擊卡片跳轉至下單頁，帶入 p 與 uid 及防快取版本號 (並維持 ?env=test 環境參數)
         const uidParam = currentUserId ? `&uid=${encodeURIComponent(currentUserId)}` : '';
-        card.href = `product.html?p=${encodeURIComponent(prod.id)}${uidParam}&v=${APP_VER}`;
+        const envCarry = _envParam ? `&env=${encodeURIComponent(_envParam)}` : '';
+        card.href = `product.html?p=${encodeURIComponent(prod.id)}${uidParam}${envCarry}&v=${APP_VER}`;
 
         const imgUrl = getSafeImageUrl(prod.imageUrl);
         const rawPriceNum = Number(prod.price) || 0;
@@ -2479,17 +2579,47 @@
           priceNum = livePriceNum;
         }
 
+        // 🔥 限時特價優惠判定 (與結單搶購時間分離：到期自動失效回退原價，不停止收單)
+        const promoPriceNum = Number(prod.promoPrice) || 0;
+        const promoEndStr = prod.promoEndTime ? String(prod.promoEndTime).trim() : '';
+        let isPromoActive = false;
+        if (promoPriceNum > 0) {
+          if (promoEndStr) {
+            const pEndDate = parseDeadline(promoEndStr);
+            isPromoActive = pEndDate ? (new Date() <= pEndDate) : true;
+          } else {
+            isPromoActive = true;
+          }
+        }
+
+        if (isPromoActive) {
+          if (!origPriceNum || origPriceNum < rawPriceNum) {
+            origPriceNum = rawPriceNum;
+          }
+          priceNum = promoPriceNum;
+        }
+
+        const discountDiff = (rawPriceNum > priceNum) ? (rawPriceNum - priceNum) : 0;
+
         const origPriceHtml = (origPriceNum > 0 && origPriceNum > priceNum) 
           ? `<span class="card-original-price">NT$ ${origPriceNum.toLocaleString()}</span>` 
           : '';
 
-        // 多規格獨立價格判定：若各規格價格不同，顯示「NT$ 最低價 起」
+        // 多規格獨立價格判定：若各規格價格不同，顯示「NT$ 最低價 起」(同步套用有效特價折減差額)
         let displayPriceText = `NT$ ${priceNum.toLocaleString()}`;
         let isAllSpecsSoldOut = false;
 
         if (Array.isArray(prod.specs) && prod.specs.length > 0) {
           const specPrices = prod.specs
-            .map(s => (typeof s === 'object' && s !== null && s.price) ? Number(s.price) : null)
+            .map(s => {
+              if (typeof s === 'object' && s !== null && s.price) {
+                const sp = Number(s.price);
+                if (!isNaN(sp) && sp > 0) {
+                  return discountDiff > 0 ? Math.max(1, sp - discountDiff) : sp;
+                }
+              }
+              return null;
+            })
             .filter(p => p !== null && !isNaN(p) && p > 0);
           
           if (specPrices.length > 0) {
@@ -2513,14 +2643,32 @@
         const isThisProdExpired = isProductExpired(prod);
         const isUnavailable = isThisProdExpired || isAllSpecsSoldOut;
 
+        // ⏰ 結單時間標籤：固定於圖片右下方 (bottom: 8px; right: 8px)，已結單時收起避免與左上「🚫 已結單」重複
         let deadlineBadgeHtml = '';
-        if (prod.deadline) {
+        if (prod.deadline && !isThisProdExpired) {
           const parts = String(prod.deadline).trim().split(/\s+/);
           const dateParts = parts[0].replace(/-/g, '/').split('/');
           const mmdd = (dateParts.length >= 3) ? `${dateParts[1]}/${dateParts[2]}` : parts[0];
           const timePart = parts[1] || '';
           const displayLabel = timePart ? `${mmdd} ${timePart}` : mmdd;
-          deadlineBadgeHtml = `<span style="position: absolute; right: 8px; top: 8px; background: rgba(15,23,42,0.75); backdrop-filter: blur(4px); color: #fde047; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; border: 1px solid rgba(253,224,71,0.3);">⏰ ${displayLabel} 截止</span>`;
+          deadlineBadgeHtml = `<span class="card-deadline-bottom-right">⏰ ${displayLabel} 結單</span>`;
+        }
+
+        // 🔥 限時特價右上角標與文字區優惠期限提示
+        let promoCornerHtml = '';
+        let promoTimeTagHtml = '';
+        if (isPromoActive && !isUnavailable) {
+          promoCornerHtml = `<span class="card-promo-top-right">🔥 限時特價</span>`;
+          if (promoEndStr) {
+            const pParts = promoEndStr.split(/\s+/);
+            const pDateParts = pParts[0].replace(/-/g, '/').split('/');
+            const pMmdd = (pDateParts.length >= 3) ? `${pDateParts[1]}/${pDateParts[2]}` : pParts[0];
+            const pTime = pParts[1] || '';
+            const pDisplay = pTime ? `${pMmdd} ${pTime}` : pMmdd;
+            promoTimeTagHtml = `<div class="card-promo-time-tag">🔥 優惠至 ${pDisplay}</div>`;
+          } else {
+            promoTimeTagHtml = `<div class="card-promo-time-tag">🔥 限時特價優惠中</div>`;
+          }
         }
 
         if (isUnavailable) {
@@ -2557,13 +2705,15 @@
         card.innerHTML = `
           <div class="prod-img-box">
             <img src="${imgUrl}" alt="${prod.name || ''}" loading="lazy" onerror="this.src='https://via.placeholder.com/300'">
-            <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
-              <span class="card-badge ${badgeClass}" style="position: static; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">${badgeText}</span>
+            <div style="position: absolute; top: 8px; left: 8px; max-width: calc(100% - 92px); display: flex; flex-direction: column; gap: 4px; z-index: 2; pointer-events: none;">
+              <span class="card-badge ${badgeClass}" style="position: static; box-shadow: 0 1px 3px rgba(0,0,0,0.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${badgeText}</span>
             </div>
+            ${promoCornerHtml}
             ${deadlineBadgeHtml}
           </div>
           <div class="card-body">
             <div class="card-title">${prod.name || '未命名商品'}</div>
+            ${promoTimeTagHtml}
             <div class="card-prices">
               <span class="card-current-price">${displayPriceText}</span>
               ${origPriceHtml}

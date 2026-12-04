@@ -20,7 +20,7 @@
       '規格清單(JSON)', '封面主圖網址', '商品描述', '狀態', '建立時間',
       '成本價(NT$)', '採購備註說明', '所有圖片清單(JSON)', '連線結單時間',
       '採購幣別', '原幣稅前金額', '稅金(原幣)', '採購匯率', '商品重量(g)', '國際運費(元/kg)',
-      '最後更新時間', '分類', '連線活動狀態', '連線特惠價'
+      '最後更新時間', '分類', '連線活動狀態', '連線特惠價', '限時特惠價', '特價結束時間'
     ];
 
     if (!prodSheet) {
@@ -52,8 +52,11 @@
       // 🌟 一鍵同步升級：自動掃描既有商品，補齊獨立原幣/稅金/重量欄位與最後更新時間，並將成本價全面升級為連動公式
       upgradeExistingProductsToFormula(prodSheet);
     }
-    // 將 O 欄 (第15欄) 設為純文字格式，避免日期被 Excel/Sheets 自動轉換失真
+    // 將 O 欄 (第15欄) 與 AA 欄 (第27欄) 設為純文字格式，避免日期被 Excel/Sheets 自動轉換失真
     prodSheet.getRange("O:O").setNumberFormat('@');
+    if (prodSheet.getMaxColumns() >= 27) {
+      prodSheet.getRange("AA:AA").setNumberFormat('@');
+    }
 
     // 1.1 先為【商品清單】C 欄既有資料進行標準化校正，再套用下拉驗證
     try {
@@ -904,8 +907,94 @@
         settSheet.appendRow(['CATEGORY_TREE_CONFIG', treeJson, '商品多品類階層字典配置 (JSON)']);
       }
 
+      // 🧹 全鏈路級聯同步：自動掃描【商品清單】第 23 欄 (Col W: 分類)，同步套用「分類改名替換 (renameMap)」並剔除已刪除分類
+      let cleanedCount = 0;
+      const cleanTagKey = s => String(s || '').replace(/[^一-龥a-zA-Z0-9]/g, '');
+      const renameMap = (data && data.renameMap && typeof data.renameMap === 'object') ? data.renameMap : {};
+      const hasRenameMap = Object.keys(renameMap).length > 0;
+      const cleanRenameMap = {};
+      if (hasRenameMap) {
+        Object.keys(renameMap).forEach(k => {
+          const ck = cleanTagKey(k);
+          if (ck) cleanRenameMap[ck] = String(renameMap[k]).trim();
+        });
+      }
+      try {
+        const parsedTree = JSON.parse(treeJson);
+        const validTags = new Set();
+        if (Array.isArray(parsedTree)) {
+          parsedTree.forEach(cat => {
+            if (!cat || cat.isSystem || cat.id === 'cat_all' || cat.name === '🌟 全部商品' || cat.name === '全部商品') return;
+            const pName = String(cat.name || '').trim();
+            if (pName) {
+              validTags.add(pName);
+              const cp = cleanTagKey(pName);
+              if (cp) validTags.add(cp);
+            }
+            if (Array.isArray(cat.subs)) {
+              cat.subs.forEach(s => {
+                const subName = String(s || '').trim();
+                if (subName && subName !== '全部' && subName !== '全部商品') {
+                  validTags.add(subName);
+                  const cs = cleanTagKey(subName);
+                  if (cs) validTags.add(cs);
+                }
+              });
+            }
+          });
+        }
+
+        const prodSheet = ss.getSheetByName(SHEET_NAMES.PRODUCTS);
+        if (prodSheet && prodSheet.getLastRow() > 1 && prodSheet.getMaxColumns() >= 23) {
+          const numRows = prodSheet.getLastRow() - 1;
+          const colRange = prodSheet.getRange(2, 23, numRows, 1);
+          const colVals = colRange.getValues();
+          let hasAnyChange = false;
+
+          for (let r = 0; r < colVals.length; r++) {
+            const rawCell = String(colVals[r][0] || '').trim();
+            if (!rawCell) continue;
+            let currentArr = [];
+            try {
+              const maybeArr = JSON.parse(rawCell);
+              if (Array.isArray(maybeArr)) {
+                currentArr = maybeArr.map(t => String(t).trim()).filter(Boolean);
+              } else {
+                currentArr = rawCell.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+              }
+            } catch (e) {
+              currentArr = rawCell.split(/[,，]/).map(t => t.trim()).filter(Boolean);
+            }
+            const mappedArr = hasRenameMap
+              ? [...new Set(currentArr.map(t => {
+                  if (renameMap[t]) return String(renameMap[t]).trim();
+                  const ct = cleanTagKey(t);
+                  return (ct && cleanRenameMap[ct]) ? cleanRenameMap[ct] : t;
+                }))]
+              : currentArr;
+            const filteredArr = mappedArr.filter(t => {
+              if (validTags.has(t)) return true;
+              const ct = cleanTagKey(t);
+              return Boolean(ct && validTags.has(ct));
+            });
+            const nextStr = filteredArr.join(', ');
+            if (nextStr !== rawCell) {
+              colVals[r][0] = nextStr;
+              hasAnyChange = true;
+              cleanedCount++;
+            }
+          }
+
+          if (hasAnyChange) {
+            colRange.setValues(colVals);
+          }
+        }
+      } catch (cleanErr) {
+        Logger.log('分類級聯清理略過：' + cleanErr.toString());
+      }
+
       SpreadsheetApp.flush();
-      return { success: true, message: '品類字典儲存成功！', tree: treeJson };
+      return { success: true, message: '品類字典儲存成功！', tree: treeJson, cleanedProductCount: cleanedCount };
     } catch (err) {
       return { success: false, message: '儲存品類字典失敗：' + err.toString() };
     } finally {
