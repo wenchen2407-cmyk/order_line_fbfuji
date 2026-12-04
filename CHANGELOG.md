@@ -1,7 +1,48 @@
 # 📝 Project LINE Order 版本變更日誌 (Changelog)
 
 本檔案記錄《Project LINE Order》電商管理系統所有發布版本之重要功能更新、修復與架構變更。
-本專案嚴格遵守語意化版本控制（Semantic Versioning）與【三階段人工授權閘門】發布規範。
+本專案嚴格遵守語意化版本控制（Semantic Versioning）與【四階段人工授權閘門】發布規範。
+
+---
+
+## [v2.5.0] - 2026-12-04
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @61** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 線上生產營運環境 |
+| **正式機前端** | GitHub Pages (`origin/main`) | **Commit `5d7eea6`** | 線上買家大廳、商品詳情與管理後台 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @48 / @49** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 測試驗證環境 |
+| **自動化測試** | 完整驗測套件 (Promo / Category / Live / Refresh / Logs) | **50 / 50 項 100% PASS** | 全功能回歸驗證與線上巡檢 |
+
+---
+
+### 🚀 新增功能 (Added)
+- **「🔥 限時特價優惠」與「⏰ 特定結單搶購時間」雙軌徹底分離**：
+  - 無損擴充 Google 試算表【商品清單】**第 26 欄 (`Col Z`: `限時特惠價` `promoPrice`)** 與 **第 27 欄 (`Col AA`: `特價結束時間` `promoEndTime`)**，並自動套用純文字 `@` 格式防失真。
+  - **限時特價機制**：有效期間內前後端結帳與展示優先採用限時特惠價（並自動折算單層／雙層規格價差、原售價轉刪除線）；**特價時間到期後自動恢復原售價、不鎖單、不沉底，繼續正常收單**。
+  - **特定結單搶購機制**：獨立控管收單截止門檻，支援親飛連線與一般預購搶購商品自由設定，到期精準鎖單截止。
+- **商品詳情內頁限時優惠即時倒數橫幅**：
+  - 新增買家端指定文案橫幅：`🔥 限時優惠至：YYYY/MM/DD HH:mm` 搭配 `倒數 X 天 XX 小時 XX 分（到期恢復原價）`，倒數歸零瞬間免重整自動跳回原售價。
+- **分類改名全鏈路自動替換 (`renameMap`)**：
+  - 於後台「⚙️ 分類管理」修改母分類或次分類名稱並儲存時，前後端自動同步將既有商品第 23 欄（`分類`）之舊名稱無縫替換為新名稱。
+
+### ⚡ 調整與優化 (Changed)
+- **買家大廳商品卡「結單時間」移至圖片右下角（四角分區零重疊）**：
+  - 將大廳商品卡 `⏰ MM/DD HH:mm 結單` 膠囊移至圖片右下方（`.card-deadline-bottom-right`），與左上主狀態膠囊、右上 `🔥 限時特價` 角標及卡片價格區 `🔥 優惠至 ...` 微標籤分區排佈，電腦（1440px）與手機（375px）雙端 100% 零遮蓋重疊。
+- **後台「⚙️ 分類管理」與「勾選商品次分類」純淨化**：
+  - 徹底移除「勾選商品次分類」彈窗中的遺留 `🌟 預設供應模式標籤` 及批次分類中的硬編碼供應模式晶片。
+  - 在「⚙️ 分類管理」視窗中隱藏鎖死的 `🌟 全部商品（親飛連線／現貨／預購）` 系統內建列，100% 僅呈現賣家自訂商品大類與次類；買家大廳首頁快捷導覽則獨立內建保護。
+  - 「線上維護」商品卡新增藍底 `🏷️ 分類名稱` 即時標籤顯示。
+
+### 🐞 問題修復 (Fixed)
+- **根治刪除分類後「🏷️ 全部商品品類」與既有商品分類未同步移除問題**：
+  - 移除 `populateManageCategoryOptions()` 中將舊商品孤兒標籤塞回 `🔖 其他自訂標籤` 的借屍還魂邏輯。
+  - 修正 `loadManageProducts()` 與 `fetchProductList()` 載入順序，並在後端 `getProductsList()` 讀取當下即時對照現存分類樹（含 Emoji 純化雙向對齊）自動濾除歷史已刪除分類，同時於 `handleSaveCategoryTree()` 批次清理試算表第 23 欄廢棄標籤。
+  - 補齊 `syncCategoryTreeToBackend()` 管理員通行碼驗證與錯誤攔截，杜絕未授權靜默失敗導致重整回滾。
+
+### 🛡️ 架構防禦與測試規範 (Safeguards)
+- 新增 [`scripts/test-promo-and-category-sync.js`](file:///Users/wen/projects/Project%20LINE%20Order/scripts/test-promo-and-category-sync.js) 專項自動化驗測（含全專案 5 大 HTML 內嵌 `<script>` V8 語法零報錯檢驗），全系統擴充至 **50 項自動化驗測 100% PASS**。
 
 ---
 
