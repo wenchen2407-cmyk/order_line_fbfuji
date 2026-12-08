@@ -5,6 +5,40 @@
 
 ---
 
+## [v2.5.2] - 2026-12-09
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @63** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 線上生產營運環境 |
+| **正式機前端** | GitHub Pages (`origin/main`) | **Commit `e85a645`**（主修復 `4f6f5c9` + 導航去敏補齊 `ffc6a5f` / `e85a645`） | 全站資安強化與導航去敏化 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @52** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 測試驗證環境 |
+| **自動化驗測** | 資安專項 + 測試機端到端驗測 | **資安 7/7 + 現貨結帳 22/22 + 高頻日誌 PASS** | 測試機全數通過，正式機巡檢 16/17 |
+
+---
+
+### 🔐 安全強化 (Security Fixed)
+- **封堵買家查單與會員查詢 IDOR 越權存取**：
+  - 後端 [00_Config.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/00_Config.gs) 新增 `verifyLineIdToken()`，透過 LINE 官方 `oauth2/v2.1/verify` 驗證 `liff.getIDToken()` 取得真實 `sub`；[01_Router.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/01_Router.gs) 新增 `resolveAuthorizedUserId()`，將 `getOrdersByUserId` 與 `checkCustomer` 強制收口為 `idToken` 或管理員雙重憑證驗證。
+  - [my-orders.html](file:///Users/wen/projects/Project%20LINE%20Order/my-orders.html) 移除「網址帶有 `?uid=` 即跳過 `liff.login()`」之漏洞，全面改以 `POST` + `idToken` 查單；僅允許具備 `sessionStorage` 管理員會話憑證者進入預覽模式。
+- **全面防堵管理後台 Stored XSS 與買家端 DOM XSS**：
+  - [admin-card-generator.html](file:///Users/wen/projects/Project%20LINE%20Order/admin-card-generator.html) 強化 `escapeHtml()`（含單引號跳脫）並新增 `sanitizeUrl()`，全面覆蓋顧客通知清單、第一站配貨、第二/三站包裹（含買家姓名、電話、末五碼 `last5`、下單備註 `note`）等 `innerHTML` 渲染點。
+  - [index.html](file:///Users/wen/projects/Project%20LINE%20Order/index.html)、[product.html](file:///Users/wen/projects/Project%20LINE%20Order/product.html)、[my-orders.html](file:///Users/wen/projects/Project%20LINE%20Order/my-orders.html) 補齊商品名稱、規格、結帳單號、配送地址、追蹤碼與圖片 URL 之 `escapeHtml()` / `sanitizeUrl()` 防護。
+- **管理員憑證傳輸與儲存安全升級**：
+  - [01_Router.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/01_Router.gs) `doPost` 補齊所有管理員端點（`verifyAdmin`、`getAllProducts`、`getCustomerNotifyList`、`testTelegram`、`recalculateCustomerStats`、`setupSpreadsheet`、`repairProductCostData`、`upgradeCostData`）。
+  - [admin-card-generator.html](file:///Users/wen/projects/Project%20LINE%20Order/admin-card-generator.html) 移除 `getAdminAuthParams()` GET 參數拼接，改用 `adminFetchPost()` 透過 `POST` Body 傳送憑證；將 `line_order_admin_token` 從 `localStorage` 遷移至 `sessionStorage`。
+- **移除前端硬編碼 UID 與網址列個資外洩**：
+  - 移除 `index.html` 與 `admin-card-generator.html` 前端寫死的 `PRIMARY_ADMIN_UID`。
+  - 全面移除 `index.html`、`catalog.html`、`product.html`、`my-orders.html` 跨頁導航連結上的 `uid`、`name`、`avatar` 查詢參數，改由 LIFF 與同源快取同步身分（買家進站 LOG 與行為通報維持 100% 正常寫入）。
+
+### 🛡️ 驗測紀錄 (Safeguards)
+- `node scripts/build-gas.js`：7 個模組、63 個函式、100% 通過 V8 語法檢測。
+- 測試機 `@52` 資安專項驗證 7/7 PASS、`test-spot-goods-checkout.js` 22/22 PASS、`test-high-frequency-logs.js` PASS。
+- 正式機 `@63` 線上巡檢（`test-prod-smoke.js`）：16/17 PASS（匿名 `checkCustomer` 阻擋、管理員查詢、商品讀取、圖片上傳與進站日誌均正常；僅測試帳號 `U_PROD_HEALTH_CHECK_TEST` 未預置於正式機試算表）。
+- 資料庫實體結構無變更。
+
+---
+
 ## [v2.5.1] - 2026-12-08
 
 ### 📌 部署端點對照表 (Deployment Manifest)
