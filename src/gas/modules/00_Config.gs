@@ -36,6 +36,53 @@
   //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
   const WEAK_ADMIN_API_KEYS = ['admin8888'];
   const MIN_ADMIN_API_KEY_LENGTH = 8;
+  const DEFAULT_LIFF_CHANNEL_ID = '2011732923';
+
+/**
+  * 驗證前端傳入之 LINE LIFF ID Token (JWT)，向 LINE 官方 API 換取不可偽造的真實 LINE User ID (sub)
+  * 徹底防堵買家或外部人士僅憑網址 ?uid= 冒充他人查詢訂單或會員個資 (IDOR)
+  */
+  function verifyLineIdToken(idToken) {
+    if (!idToken || typeof idToken !== 'string') return '';
+    const trimmed = idToken.trim();
+    if (!trimmed) return '';
+
+    let channelId = DEFAULT_LIFF_CHANNEL_ID;
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (settSheet) {
+        const data = settSheet.getDataRange().getValues();
+        for (let r = 1; r < data.length; r++) {
+          if (String(data[r][0] || '').trim() === 'LIFF_CHANNEL_ID') {
+            const val = String(data[r][1] || '').trim();
+            if (val) channelId = val;
+            break;
+          }
+        }
+      }
+    } catch (e) { }
+
+    try {
+      const resp = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+        method: 'post',
+        payload: {
+          id_token: trimmed,
+          client_id: channelId
+        },
+        muteHttpExceptions: true
+      });
+      if (resp.getResponseCode() !== 200) {
+        console.warn('LINE ID Token 驗證失敗 HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
+        return '';
+      }
+      const json = JSON.parse(resp.getContentText() || '{}');
+      return json && json.sub ? String(json.sub).trim() : '';
+    } catch (err) {
+      console.warn('LINE ID Token 驗證異常:', err);
+      return '';
+    }
+  }
 
 /**
   * 檢查傳入之 LINE User ID 與安全通行碼 (adminToken) 是否具備管理者權限

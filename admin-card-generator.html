@@ -4661,7 +4661,6 @@
     let liffReady = false;
     let liffInClient = false;
     let liffCanShare = false;
-    const PRIMARY_ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
     let currentAdminUserId = '';
     let currentAdminUserName = '';
     let currentAdminToken = '';
@@ -4916,7 +4915,7 @@
     // 儲存品類字典變更至後端 Google 試算表 (支援傳遞 renameMap 同步更新既有商品分類)
     async function syncCategoryTreeToBackend(renameMap = {}) {
       if (!currentAdminToken) {
-        currentAdminToken = localStorage.getItem('line_order_admin_token') || '';
+        currentAdminToken = sessionStorage.getItem('line_order_admin_token') || '';
       }
       if (!currentAdminToken) {
         const entered = prompt('🔐 儲存分類配置需驗證管理員安全通行碼 (PIN)：');
@@ -4927,7 +4926,7 @@
       }
       const payload = {
         action: 'saveCategoryTree',
-        adminUserId: currentAdminUserId || PRIMARY_ADMIN_UID,
+        adminUserId: currentAdminUserId || '',
         adminToken: currentAdminToken,
         data: {
           tree: categoryData,
@@ -5485,32 +5484,34 @@
              !window.location.hostname;
     }
 
-    // 取得管理員 API 請求之雙重驗證參數 (LINE UID + 安全通行碼 PIN)
-    function getAdminAuthParams() {
-      const uid = currentAdminUserId || PRIMARY_ADMIN_UID;
-      return `&userId=${encodeURIComponent(uid)}&adminToken=${encodeURIComponent(currentAdminToken || '')}`;
+    // 🔐 統一透過 POST Body 傳遞管理員雙重驗證憑證 (禁止於 GET URL 暴露 adminToken)
+    function adminFetchPost(action, extraPayload = {}) {
+      return fetch(CONFIG.GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(Object.assign({
+          action: action,
+          adminUserId: currentAdminUserId || '',
+          adminToken: currentAdminToken || ''
+        }, extraPayload))
+      });
     }
 
     window.onload = async () => {
       const isLocal = checkIsLocalEnv();
-      // 優先從 localStorage 讀取管理員 UID
       try {
-        const cachedAdmin = localStorage.getItem('line_order_admin_uid');
+        // 清理舊版不安全之 localStorage 永久性 Token
+        localStorage.removeItem('line_order_admin_token');
+        const cachedAdmin = sessionStorage.getItem('line_order_admin_uid') || localStorage.getItem('line_order_admin_uid');
         if (cachedAdmin) {
           currentAdminUserId = cachedAdmin;
           currentAdminUserName = localStorage.getItem('line_order_admin_name') || '管理員';
-        } else if (isLocal) {
-          // 🌟 本機/本機檔案環境：預設直接帶入主管理員身分，避免 LINE OAuth 400 Bad Request
-          currentAdminUserId = PRIMARY_ADMIN_UID;
-          currentAdminUserName = '系統管理員 (本機測試)';
-          localStorage.setItem('line_order_admin_uid', PRIMARY_ADMIN_UID);
-          localStorage.setItem('line_order_admin_name', currentAdminUserName);
         }
       } catch (e) { }
 
-      // 🔐 通行碼門禁防護：每次新會話必須通過安全通行碼 (PIN) 驗證解鎖
+      // 🔐 通行碼門禁防護：僅從 sessionStorage 讀取本會話通行碼，關閉分頁即自動清除
       if (sessionStorage.getItem('admin_pin_verified') === '1') {
-        currentAdminToken = localStorage.getItem('line_order_admin_token') || '';
+        currentAdminToken = sessionStorage.getItem('line_order_admin_token') || '';
       } else {
         currentAdminToken = '';
       }
@@ -5623,14 +5624,7 @@
     function loginWithLineAdmin() {
       const isLocal = checkIsLocalEnv();
       if (isLocal) {
-        // 🌟 本機環境防護：LINE 官方 OAuth 不支援 http://localhost (會導致 400 Bad Request)
-        // 直接以授權主管理員身分就緒，進入安全通行碼 PIN 驗證流程
-        currentAdminUserId = PRIMARY_ADMIN_UID;
         currentAdminUserName = '系統管理員 (本機測試)';
-        try {
-          localStorage.setItem('line_order_admin_uid', PRIMARY_ADMIN_UID);
-          localStorage.setItem('line_order_admin_name', currentAdminUserName);
-        } catch (e) { }
         verifyAndUnlockAdminHub();
         return;
       }
@@ -5676,12 +5670,6 @@
 
       const isLocal = checkIsLocalEnv();
 
-      // 🌟 本機或檔案環境直接預設主管理員身分，進入通行碼驗證
-      if (!currentAdminUserId && isLocal) {
-        currentAdminUserId = PRIMARY_ADMIN_UID;
-        currentAdminUserName = '系統管理員 (本機測試)';
-      }
-
       // 🌟 核心自癒防護：若在線上環境打開且在手機 LINE 內部卻未取得 UID，自動透過官方 LIFF 中繼取回身分
       if (!currentAdminUserId && !isLocal && (liffInClient || (navigator.userAgent && navigator.userAgent.includes('Line')))) {
         if (!sessionStorage.getItem('liff_admin_heal_attempted')) {
@@ -5692,7 +5680,7 @@
       }
 
       // 情境 1：線上環境尚未登入 LINE
-      if (!currentAdminUserId) {
+      if (!currentAdminUserId && !isLocal) {
         isVerifiedAdmin = false;
         if (protectedContent) protectedContent.style.display = 'none';
         if (gate) gate.style.display = 'block';
@@ -5713,15 +5701,15 @@
         return;
       }
 
-      // 情境 2：已取得 LINE UID，向後端校驗「白名單 UID + 安全通行碼 PIN」
+      // 情境 2：向後端校驗「白名單 UID + 安全通行碼 PIN」
       // 關鍵：若本次會話尚未輸入過通行碼，強制顯示輸入卡片！
       if (!currentAdminToken) {
         if (sessionStorage.getItem('admin_pin_verified') === '1') {
-          currentAdminToken = localStorage.getItem('line_order_admin_token') || '';
+          currentAdminToken = sessionStorage.getItem('line_order_admin_token') || '';
         }
       }
 
-      if (!currentAdminToken) {
+      if (!currentAdminToken || (!currentAdminUserId && isLocal)) {
         if (protectedContent) protectedContent.style.display = 'none';
         if (gate) {
           gate.style.display = 'block';
@@ -5734,18 +5722,26 @@
           gateTitle.style.color = '#1e293b';
         }
         if (gateDesc) {
-          gateDesc.innerHTML = `
+          gateDesc.innerHTML = currentAdminUserId
+            ? `
             已識別您的管理員身分：<b>${escapeHtml(currentAdminUserName || '管理員')}</b><br>
             <div style="margin:8px auto; padding:4px 8px; background:#e2e8f0; border-radius:6px; font-family:monospace; font-size:11.5px; color:#475569; display:inline-block;">
               UID: ${escapeHtml(currentAdminUserId)}
             </div><br>
             為確保顧客個資與商業機密安全，請輸入<b>安全通行碼 (PIN)</b> 解鎖：<br>
-            <span style="font-size:12px; color:#64748b;">(輸入一次即自動記住於本裝置)</span>
+            <span style="font-size:12px; color:#64748b;">(僅於本次瀏覽器分頁會話期間有效)</span>
+          `
+            : `
+            本機開發環境：請輸入您的<b>管理員 LINE UID</b> 與<b>安全通行碼 (PIN)</b> 進行雙重驗證解鎖。
           `;
         }
         if (gateActions) {
+          const localUidInputHtml = (!currentAdminUserId && isLocal)
+            ? `<input type="text" id="inputAdminLocalUid" placeholder="請輸入管理員 LINE UID (U...)" style="width:100%; padding:10px 14px; border:2px solid #cbd5e1; border-radius:10px; font-size:13.5px; text-align:center; font-family:monospace;" autocomplete="off" />`
+            : '';
           gateActions.innerHTML = `
             <div style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px; align-items:center;">
+              ${localUidInputHtml}
               <input type="password" id="inputAdminPin" placeholder="請輸入安全通行碼" style="width:100%; padding:12px 16px; border:2px solid #cbd5e1; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
               <button type="button" onclick="submitAdminPin()" style="width:100%; padding:12px 20px; font-size:15px; background:#06c755; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:800; box-shadow:0 4px 12px rgba(6,199,85,0.25);">
                 🚀 驗證通行碼並進入後台
@@ -5756,7 +5752,7 @@
             </div>
           `;
           setTimeout(() => {
-            const pinInp = document.getElementById('inputAdminPin');
+            const pinInp = document.getElementById('inputAdminLocalUid') || document.getElementById('inputAdminPin');
             if (pinInp) pinInp.focus();
           }, 100);
         }
@@ -5764,11 +5760,10 @@
         return;
       }
 
-      // 雙重驗證：向 GAS 後端發送 UID + PIN
+      // 雙重驗證：透過 POST Body 向 GAS 後端發送 UID + PIN
       let adminPass = false;
       try {
-        const authParams = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=verifyAdmin${authParams}`);
+        const res = await adminFetchPost('verifyAdmin');
         const json = await res.json();
         if (json && json.success && json.isAdmin) {
           adminPass = true;
@@ -5781,12 +5776,14 @@
       updateLiffStatusBadge();
 
       if (isVerifiedAdmin) {
-        // ✅ 通過雙重驗證：隱藏門禁卡、解鎖完整後台介面並載入資料
+        // ✅ 通過雙重驗證：隱藏門禁卡、解鎖完整後台介面並載入資料 (通行碼僅存於 sessionStorage)
         try {
           localStorage.setItem('line_order_is_admin', '1');
           localStorage.setItem('line_order_admin_uid', currentAdminUserId);
-          localStorage.setItem('line_order_admin_token', currentAdminToken);
+          sessionStorage.setItem('line_order_admin_uid', currentAdminUserId);
+          sessionStorage.setItem('line_order_admin_token', currentAdminToken);
           sessionStorage.setItem('admin_pin_verified', '1');
+          localStorage.removeItem('line_order_admin_token');
         } catch (e) { }
         if (gate) gate.style.display = 'none';
         if (protectedContent) protectedContent.style.display = 'block';
@@ -5801,11 +5798,11 @@
         currentAdminToken = '';
         try {
           localStorage.removeItem('line_order_admin_token');
+          sessionStorage.removeItem('line_order_admin_token');
           sessionStorage.removeItem('admin_pin_verified');
         } catch (e) { }
         if (protectedContent) {
           protectedContent.style.display = 'none';
-          protectedContent.innerHTML = '';
         }
         const editModal = document.getElementById('editProductModal');
         if (editModal) editModal.remove();
@@ -5833,8 +5830,12 @@
           `;
         }
         if (gateActions) {
+          const retryLocalUidHtml = isLocal
+            ? `<input type="text" id="inputAdminLocalUid" value="${escapeHtml(currentAdminUserId)}" placeholder="請輸入管理員 LINE UID (U...)" style="width:100%; padding:10px 14px; border:2px solid #cbd5e1; border-radius:10px; font-size:13.5px; text-align:center; font-family:monospace;" autocomplete="off" />`
+            : '';
           gateActions.innerHTML = `
             <div style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px; align-items:center;">
+              ${retryLocalUidHtml}
               <input type="password" id="inputAdminPinRetry" placeholder="重新輸入安全通行碼" style="width:100%; padding:12px 16px; border:2px solid #ef4444; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
               <button type="button" onclick="submitAdminPin()" style="width:100%; padding:12px 20px; font-size:15px; background:#06c755; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:800; box-shadow:0 4px 12px rgba(6,199,85,0.25);">
                 🔄 重新驗證通行碼
@@ -5857,6 +5858,23 @@
 
     // 提交管理員安全通行碼 (PIN)
     async function submitAdminPin() {
+      const localUidInp = document.getElementById('inputAdminLocalUid');
+      if (localUidInp) {
+        const enteredUid = localUidInp.value.trim();
+        if (enteredUid) {
+          currentAdminUserId = enteredUid;
+          currentAdminUserName = '系統管理員 (本機測試)';
+          try {
+            sessionStorage.setItem('line_order_admin_uid', currentAdminUserId);
+            localStorage.setItem('line_order_admin_uid', currentAdminUserId);
+            localStorage.setItem('line_order_admin_name', currentAdminUserName);
+          } catch (e) { }
+        } else if (!currentAdminUserId) {
+          alert('本機測試環境請輸入您的管理員 LINE UID！');
+          localUidInp.focus();
+          return;
+        }
+      }
       const pinInp = document.getElementById('inputAdminPin') || document.getElementById('inputAdminPinRetry');
       const pin = (pinInp ? pinInp.value : '').trim();
       if (!pin) {
@@ -5865,8 +5883,9 @@
       }
       currentAdminToken = pin;
       try {
-        localStorage.setItem('line_order_admin_token', pin);
+        sessionStorage.setItem('line_order_admin_token', pin);
         sessionStorage.setItem('admin_pin_verified', '1');
+        localStorage.removeItem('line_order_admin_token');
       } catch (e) { }
       await verifyAndUnlockAdminHub();
     }
@@ -5877,10 +5896,11 @@
       if (newPin !== null && newPin.trim()) {
         currentAdminToken = newPin.trim();
         try {
-          localStorage.setItem('line_order_admin_token', currentAdminToken);
+          sessionStorage.setItem('line_order_admin_token', currentAdminToken);
           sessionStorage.setItem('admin_pin_verified', '1');
+          localStorage.removeItem('line_order_admin_token');
         } catch (e) { }
-        alert('✅ 已更新本地保存之安全通行碼！即將重新向後端校驗。');
+        alert('✅ 已更新本會話之安全通行碼！即將重新向後端校驗。');
         verifyAndUnlockAdminHub();
       }
     }
@@ -5892,6 +5912,8 @@
         localStorage.removeItem('line_order_admin_name');
         localStorage.removeItem('line_order_admin_token');
         localStorage.removeItem('line_order_is_admin');
+        sessionStorage.removeItem('line_order_admin_uid');
+        sessionStorage.removeItem('line_order_admin_token');
         sessionStorage.removeItem('admin_pin_verified');
       } catch (e) { }
       location.reload();
@@ -5902,13 +5924,11 @@
       if (!badge) return;
 
       if (errMsg) {
-        badge.innerHTML = `<span style="color:#ef4444;">⚠️ LIFF 初始化異常 (${errMsg})</span>`;
+        badge.innerHTML = `<span style="color:#ef4444;">⚠️ LIFF 初始化異常 (${escapeHtml(errMsg)})</span>`;
       } else if (currentAdminUserId) {
-        const adminTag = (currentAdminUserId === PRIMARY_ADMIN_UID)
-          ? '<span style="color:#10b981; font-weight:800;">👑 主管理員</span>'
-          : (isVerifiedAdmin
-            ? '<span style="color:#10b981; font-weight:800;">🛡️ 授權管理員</span>'
-            : '<span style="color:#ef4444; font-weight:700;">🚫 未授權訪客</span>');
+        const adminTag = isVerifiedAdmin
+          ? '<span style="color:#10b981; font-weight:800;">🛡️ 授權管理員</span>'
+          : '<span style="color:#ef4444; font-weight:700;">🚫 未授權訪客</span>';
         const clientTag = liffInClient
           ? '<span style="color:#10b981;">📱 LINE 內</span>'
           : '<span style="color:#6366f1;">💻 外部瀏覽器</span>';
@@ -5920,10 +5940,11 @@
           ? '<span style="background:#fef3c7; color:#b45309; padding:2px 7px; border-radius:6px; font-weight:800; font-size:11px; border:1px solid #fde68a;">🧪 測試環境</span>'
           : '<span style="background:#ecfdf5; color:#047857; padding:2px 7px; border-radius:6px; font-weight:800; font-size:11px; border:1px solid #a7f3d0;">🏢 正式環境</span>';
 
+        const safeUid = escapeHtml(currentAdminUserId);
         badge.innerHTML = `
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span>${adminTag} <b>${currentAdminUserName || '管理員'}</b></span>
-            <span style="color:#94a3b8; font-size:11px; font-family:monospace;">(${currentAdminUserId.substring(0, 6)}...${currentAdminUserId.substring(currentAdminUserId.length - 4)})</span>
+            <span>${adminTag} <b>${escapeHtml(currentAdminUserName || '管理員')}</b></span>
+            <span style="color:#94a3b8; font-size:11px; font-family:monospace;">(${safeUid.substring(0, 6)}...${safeUid.substring(safeUid.length - 4)})</span>
             <span style="font-size:11px;">[${clientTag}${shareTag}]</span>
             ${envBadge}
             <a href="javascript:void(0)" onclick="resetAdminPin();" style="font-size:11px; color:#38bdf8; margin-left:6px; text-decoration:underline;">🔑 變更通行碼</a>
@@ -6036,17 +6057,16 @@
       if (tableBody) tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 24px; color: #94a3b8;">⏳ 正在讀取「瀏覽統計」工作表...</td></tr>';
 
       try {
-        const uidParam = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getViewStats${uidParam}`);
+        const res = await adminFetchPost('getViewStats');
         const data = await res.json();
         if (data.success) {
           viewStatsCache = data;
           renderViewStats(data);
         } else {
-          if (topList) topList.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444;">讀取失敗：${data.message || '未知錯誤'}</div>`;
+          if (topList) topList.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444;">讀取失敗：${escapeHtml(data.message || '未知錯誤')}</div>`;
         }
       } catch (err) {
-        if (topList) topList.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444;">連線失敗：${err.message || '請確認 GAS 部署'}</div>`;
+        if (topList) topList.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444;">連線失敗：${escapeHtml(err.message || '請確認 GAS 部署')}</div>`;
       }
     }
 
@@ -6297,8 +6317,7 @@
       container.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b; font-size:13px;">⏳ 正在即時讀取 Google 試算表訂單與顧客名單...</div>';
 
       try {
-        const uidParam = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getCustomerNotifyList${uidParam}`);
+        const res = await adminFetchPost('getCustomerNotifyList');
         const json = await res.json();
 
         if (json && json.success) {
@@ -6337,11 +6356,11 @@
             return;
           }
 
-          container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444; font-size:13px;">讀取失敗：${errMsg}</div>`;
+          container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444; font-size:13px;">讀取失敗：${escapeHtml(errMsg)}</div>`;
         }
       } catch (e) {
         console.error('讀取顧客名單失敗:', e);
-        container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444; font-size:13px;">網路連線異常，無法讀取顧客名單 (${e.message})</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444; font-size:13px;">網路連線異常，無法讀取顧客名單 (${escapeHtml(e.message)})</div>`;
       }
     }
 
@@ -6398,9 +6417,9 @@
             return `
               <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:12.5px;">
                 <div>
-                  <span style="font-weight:600; color:#0f172a;">${it.productName || it.name || '商品'}</span>
-                  <span style="color:#64748b; font-size:11.5px; margin-left:4px;">(${it.spec || '單一規格'})</span>
-                  <span style="font-weight:700; margin-left:4px;">x ${it.quantity}</span>
+                  <span style="font-weight:600; color:#0f172a;">${escapeHtml(it.productName || it.name || '商品')}</span>
+                  <span style="color:#64748b; font-size:11.5px; margin-left:4px;">(${escapeHtml(it.spec || '單一規格')})</span>
+                  <span style="font-weight:700; margin-left:4px;">x ${Number(it.quantity) || 0}</span>
                   ${statusTag}
                 </div>
                 <div style="font-weight:700; color:#0f172a;">NT$ ${(it.subtotal || (it.unitPrice * it.quantity)).toLocaleString()}</div>
@@ -6421,8 +6440,8 @@
               </button>
               <div>
                 <div style="font-weight:800; font-size:15px; color:#0f172a; display:flex; align-items:center; flex-wrap:wrap;">
-                  <span>${cust.name}</span>
-                  <span style="font-size:12px; color:#64748b; font-weight:normal; margin-left:6px;">(${cust.phone || '無電話'})</span>
+                  <span>${escapeHtml(cust.name)}</span>
+                  <span style="font-size:12px; color:#64748b; font-weight:normal; margin-left:6px;">(${escapeHtml(cust.phone || '無電話')})</span>
                   ${typeBadge}
                 </div>
                 <div style="font-size:12.5px; color:#475569; margin-top:4px;">
@@ -7251,7 +7270,14 @@
     }
 
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function sanitizeUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (/^(https?:\/\/|data:image\/|\/|\.\/)/i.test(s)) return s;
+      return '';
     }
 
     // ===== 規格款式與多維度管理 (支援簡易、單層進階、雙層矩陣) =====
@@ -8817,8 +8843,7 @@
       if (container) container.innerHTML = '';
 
       try {
-        const uidParam = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getAllProducts${uidParam}`);
+        const res = await adminFetchPost('getAllProducts');
         const json = await res.json();
         if (loading) loading.style.display = 'none';
 
@@ -8862,7 +8887,7 @@
           renderManageProductsList();
         } else {
           if (container) {
-            container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444;">載入失敗：${json.message || '未知錯誤'}</div>`;
+            container.innerHTML = `<div style="text-align:center; padding:30px; color:#ef4444;">載入失敗：${escapeHtml(json.message || '未知錯誤')}</div>`;
           }
         }
       } catch (err) {
@@ -11103,8 +11128,7 @@
     // 異步向 GAS API 讀取試算表中真正全量連線訂單 (包含連線登記、採購中、待配貨等)
     async function loadRealProcurementFromGAS() {
       try {
-        const uidParam = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getProcurementOrders${uidParam}`);
+        const res = await adminFetchPost('getProcurementOrders');
         const json = await res.json();
         if (json && json.success && Array.isArray(json.orders)) {
           realProcurementOrders = json.orders;
@@ -11730,15 +11754,15 @@
         return `
           <tr>
             <td>
-              <strong style="font-family: monospace; font-size: 13px; color: #0f172a;">${o.orderId}</strong>
+              <strong style="font-family: monospace; font-size: 13px; color: #0f172a;">${escapeHtml(o.orderId)}</strong>
               <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">即時登記</div>
             </td>
             <td>
-              <strong style="color: #0f172a; font-size: 13.5px;">${o.customerName}</strong>
-              <div style="font-size: 11.5px; color: #64748b; font-family: monospace; margin-top: 1px;">${o.customerPhone}</div>
+              <strong style="color: #0f172a; font-size: 13.5px;">${escapeHtml(o.customerName)}</strong>
+              <div style="font-size: 11.5px; color: #64748b; font-family: monospace; margin-top: 1px;">${escapeHtml(o.customerPhone)}</div>
             </td>
-            <td><strong style="color: #1e293b; font-size: 13.5px;">${o.productName}</strong></td>
-            <td><span style="background: #f1f5f9; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #475569;">${o.spec}</span></td>
+            <td><strong style="color: #1e293b; font-size: 13.5px;">${escapeHtml(o.productName)}</strong></td>
+            <td><span style="background: #f1f5f9; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #475569;">${escapeHtml(o.spec)}</span></td>
             <td style="text-align: center; font-weight: 700; font-size: 14px; color: #0f172a;">${o.demandQty}</td>
             <td style="text-align: center;">
               <input type="number" id="input_qty_${idx}" value="${displayAllocated}" min="0" max="${o.demandQty}" style="width: 58px; text-align: center; padding: 4px 2px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-size: 13.5px; color: #0f172a;" onchange="manualChangeRowQty('${idx}', this.value, ${o.demandQty}, ${o.unitPrice})">
@@ -11946,20 +11970,21 @@
           subPayInfo = `<span style="font-size: 11px; color: #1e40af; font-weight: 700;">門市代收: NT$ ${p.total.toLocaleString()}</span>`;
         } else if (hasPaid) {
           payBadge = `<span style="font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">已回報待對帳</span>`;
-          subPayInfo = `<span style="font-size: 11px; color: #15803d; font-weight: 700;">末五碼: <code>${p.last5}</code></span>`;
+          subPayInfo = `<span style="font-size: 11px; color: #15803d; font-weight: 700;">末五碼: <code>${escapeHtml(p.last5)}</code></span>`;
         } else {
           payBadge = `<span style="font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;">待付款</span>`;
           subPayInfo = `<span style="font-size: 11px; color: #ea580c; font-weight: 600;">末五碼: 未填</span>`;
         }
 
+        const safeCoCode = escapeHtml(p.coCode);
         const quickActionBtn = isPickupDone
-          ? `<button type="button" class="btn-quick-restore" onclick="event.stopPropagation(); restoreParcelToPending('${p.coCode}')" title="還原回待出貨/待取貨清單">↩️ 還原</button>`
-          : `<button type="button" class="btn-quick-pickup" onclick="event.stopPropagation(); markParcelCompletedPickup('${p.coCode}')" title="標記為已取貨並點掉歸檔">點掉結案 ✓</button>`;
+          ? `<button type="button" class="btn-quick-restore" onclick="event.stopPropagation(); restoreParcelToPending('${safeCoCode}')" title="還原回待出貨/待取貨清單">↩️ 還原</button>`
+          : `<button type="button" class="btn-quick-pickup" onclick="event.stopPropagation(); markParcelCompletedPickup('${safeCoCode}')" title="標記為已取貨並點掉歸檔">點掉結案 ✓</button>`;
 
         return `
-          <div class="split-item-row ${isActive}" onclick="selectStation2Order(this, '${p.coCode}')">
+          <div class="split-item-row ${isActive}" onclick="selectStation2Order(this, '${safeCoCode}')">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong style="color: #0f172a; font-size: 13.5px;">${p.coCode}</strong>
+              <strong style="color: #0f172a; font-size: 13.5px;">${safeCoCode}</strong>
               <span style="font-size: 13px; font-weight: 700; color: ${isCOD ? '#1d4ed8' : '#15803d'};">NT$ ${p.total.toLocaleString()}</span>
             </div>
             <div style="font-size: 12.5px; color: #334155; margin-top: 4px;">
@@ -11990,8 +12015,7 @@
     // 異步向 GAS API 讀取試算表中真正已完成結帳的包裹清單
     async function loadRealCheckoutParcelsFromGAS() {
       try {
-        const uidParam = getAdminAuthParams();
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getCheckoutParcels${uidParam}`);
+        const res = await adminFetchPost('getCheckoutParcels');
         const json = await res.json();
         if (json && json.success && Array.isArray(json.parcels)) {
           station3Parcels = json.parcels;
@@ -12102,8 +12126,8 @@
       const notesBox = document.getElementById('st2NotesBox');
       if (notesBox) {
         const notesArr = [];
-        if (p.note) notesArr.push(`📝 <strong>買家下單備註：</strong>${p.note}`);
-        if (p.processNote) notesArr.push(`📌 <strong>後台處理備註：</strong>${p.processNote}`);
+        if (p.note) notesArr.push(`📝 <strong>買家下單備註：</strong>${escapeHtml(p.note)}`);
+        if (p.processNote) notesArr.push(`📌 <strong>後台處理備註：</strong>${escapeHtml(p.processNote)}`);
         if (notesArr.length > 0) {
           notesBox.style.display = 'block';
           notesBox.innerHTML = notesArr.join('<br style="margin: 4px 0;">');
@@ -12533,25 +12557,10 @@
 
     // 🔄 異步將包裹狀態更新寫回 Google 試算表第 19 欄 (採購/出貨狀態) 與第 21 欄 (寄件單號)
     async function syncParcelStatusToGAS(checkoutId, status, trackingCode, userId) {
-      const adminId = currentAdminUserId || PRIMARY_ADMIN_UID;
+      const adminId = currentAdminUserId || '';
       let syncSucceeded = false;
 
-      // 1. 【推薦主力：GET 請求】永遠不觸發 CORS OPTIONS 預檢，秒速穿透執行
-      try {
-        const getUrl = `${CONFIG.GAS_API_URL}?action=updateParcelStatus${getAdminAuthParams()}&checkoutId=${encodeURIComponent(checkoutId)}&status=${encodeURIComponent(status)}&trackingCode=${encodeURIComponent(trackingCode || '')}`;
-        const res = await fetch(getUrl);
-        const json = await res.json();
-        if (json && json.success) {
-          syncSucceeded = true;
-          console.log(`✅ [GET] Google 試算表第19欄已成功同步為【${status}】！(${checkoutId})`);
-          showToast(`☁️ 試算表第 19 欄已同步更新為【${status}】！`);
-          return;
-        }
-      } catch (e) {
-        console.warn('GET 同步通道嘗試中:', e);
-      }
-
-      // 2. 【標準管道：POST 請求】
+      // 統一採用 POST 請求傳遞憑證，避免 GET URL 暴露 adminToken
       try {
         const payload = {
           action: 'updateParcelStatus',

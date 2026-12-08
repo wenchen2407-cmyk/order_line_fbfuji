@@ -1248,9 +1248,15 @@
         if (!urlParams.has(k)) urlParams.set(k, v);
       }
     }
-    let currentUserId = urlParams.get('uid') || '';
-    let currentUserName = urlParams.get('name') ? decodeURIComponent(urlParams.get('name')) : '';
-    let currentUserAvatar = urlParams.get('avatar') ? decodeURIComponent(urlParams.get('avatar')) : '';
+    let currentUserId = '';
+    let currentIdToken = '';
+    let isAuthorizedAdminPreview = false;
+    let currentUserName = '';
+    let currentUserAvatar = '';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
     let pendingOrders = [];
     let completedOrders = [];
     let customerProfile = {};
@@ -1532,23 +1538,27 @@
         await liff.init({ liffId: CONFIG.LIFF_ID });
         const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
         const explicitUid = urlParams.get('uid');
+        const hasAdminSession = Boolean(sessionStorage.getItem('line_order_admin_token'));
 
         if (!liff.isLoggedIn()) {
-          // 若已有帶入專屬 uid (例如從 1 對 1 專屬結帳通知或後台進入)，直接放行顯示訂單，無需強制踢去登入
-          if (!isLocal && urlParams.get('demo') !== '1' && !currentUserId) {
-            // 徹底消滅 GUEST：僅在完全無法辨識身分時強制導向 LINE 登入授權
+          if (isLocal && explicitUid) {
+            currentUserId = explicitUid;
+          } else if (!isLocal && urlParams.get('demo') !== '1') {
+            // 🔐 強制 LINE 登入驗證：禁止未登入使用者僅憑 ?uid= 越權查詢他人訂單 (IDOR 防護)
             liff.login({ redirectUri: window.location.href });
             return;
           }
         } else {
           const profile = await liff.getProfile();
+          currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
+          const canPreviewOther = Boolean(explicitUid && explicitUid !== profile.userId && hasAdminSession);
 
-          // 🌟 核心修復：若網址未指定 uid，才以登入者 profile 身分取代 currentUserId
-          if (!explicitUid) {
+          if (!canPreviewOther) {
             const prevId = currentUserId;
             currentUserId = profile.userId;
             currentUserName = profile.displayName || currentUserName;
             currentUserAvatar = profile.pictureUrl || currentUserAvatar;
+            isAuthorizedAdminPreview = false;
 
             const avatarElem = document.getElementById('userAvatar');
             if (avatarElem && currentUserAvatar) avatarElem.src = currentUserAvatar;
@@ -1566,27 +1576,25 @@
               localStorage.setItem('liff_user_profile', profStr);
             } catch (e) { }
 
-            // 若身分有更新且先前是用不同 UID 抓取，才重新靜默更新訂單
             if (prevId !== currentUserId) {
               fetchUserData();
             }
           } else {
-            // 🌟 網址已明確指定 uid（例如管理員預覽或 1 對 1 結帳），鎖定為該顧客的 uid
+            // 🔐 僅限具備管理員會話憑證者進入管理員預覽模式
             currentUserId = explicitUid;
+            isAuthorizedAdminPreview = true;
             if (urlParams.get('name')) {
               currentUserName = decodeURIComponent(urlParams.get('name'));
               const nameElem = document.getElementById('displayUserName');
               if (nameElem && currentUserName) nameElem.textContent = currentUserName;
             }
-            // 若目前登入身分與欲檢視顧客不同，或網址有 preview=1，代表是管理員預覽他人訂單
-            if ((profile.userId && profile.userId !== explicitUid) || urlParams.get('preview') === '1') {
-              console.log('🛡️ 管理員預覽顧客訂單模式：', explicitUid, '登入者身分：', profile.userId);
-              showAdminPreviewBanner(currentUserName || explicitUid, explicitUid);
-            }
+            console.log('🛡️ 管理員預覽顧客訂單模式：', explicitUid, '登入者身分：', profile.userId);
+            showAdminPreviewBanner(currentUserName || explicitUid, explicitUid);
+            fetchUserData();
           }
 
           // 🌟 關鍵補發：取得真實 LINE 身分後，立即觸發具名查單進站通報 (非管理員預覽時)
-          if (!explicitUid || (profile && profile.userId === explicitUid)) {
+          if (!isAuthorizedAdminPreview && profile && profile.userId) {
             triggerOrdersPageView(true);
           }
         }
@@ -2020,7 +2028,20 @@
       renderOrdersView();
 
       try {
-        const res = await fetch(`${CONFIG.GAS_API_URL}?action=getOrdersByUserId&userId=${encodeURIComponent(currentUserId)}`);
+        const orderQueryPayload = {
+          action: 'getOrdersByUserId',
+          userId: currentUserId,
+          idToken: currentIdToken || ''
+        };
+        if (isAuthorizedAdminPreview) {
+          orderQueryPayload.adminUserId = sessionStorage.getItem('line_order_admin_uid') || '';
+          orderQueryPayload.adminToken = sessionStorage.getItem('line_order_admin_token') || '';
+        }
+        const res = await fetch(CONFIG.GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(orderQueryPayload)
+        });
         const json = await res.json();
 
         if (json.success && json.data) {
@@ -2758,15 +2779,15 @@
 
         card.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-            <div style="font-weight:800; font-size:14.5px; color:#1e293b; flex:1; line-height:1.4;">${modeBadge}${item.productName || '連線好物'}</div>
+            <div style="font-weight:800; font-size:14.5px; color:#1e293b; flex:1; line-height:1.4;">${modeBadge}${escapeHtml(item.productName || '連線好物')}</div>
             ${badgeHtml}
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--text-muted); background:#f8fafc; padding:7px 10px; border-radius:8px;">
-            <div>規格：<b style="color:#0f172a;">${item.spec || '標準'}</b> ｜ 數量：<b style="color:#0f172a;">${qty}</b> 件</div>
+            <div>規格：<b style="color:#0f172a;">${escapeHtml(item.spec || '標準')}</b> ｜ 數量：<b style="color:#0f172a;">${qty}</b> 件</div>
             <div style="font-family:'Outfit',sans-serif; font-size:15px; font-weight:800; color:var(--accent);">${isOut ? '<span style="font-size:12.5px; color:#ef4444; font-weight:700;">NT$ 0</span>' : `NT$ ${sub.toLocaleString()}`}</div>
           </div>
           <div style="display:flex; justify-content:flex-end; align-items:center; font-size:11.5px; color:#94a3b8; padding-top:2px;">
-            <span>訂購時間：${item.orderDate || ''}</span>
+            <span>訂購時間：${escapeHtml(item.orderDate || '')}</span>
           </div>
         `;
         container.appendChild(card);
@@ -2960,7 +2981,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; background:#fef2f2; padding:8px 10px; border-radius:8px; border:1px solid #fecdd3; font-size:12px;">
                 <div>
                   <span style="color:#ef4444; font-weight:700;">✕ 缺貨</span>
-                  <span style="color:#64748b; margin-left:4px; text-decoration:line-through;">${itModeBadge}${it.productName || '商品'} (${it.spec || '標準'})</span>
+                  <span style="color:#64748b; margin-left:4px; text-decoration:line-through;">${itModeBadge}${escapeHtml(it.productName || '商品')} (${escapeHtml(it.spec || '標準')})</span>
                 </div>
                 <span style="color:#94a3b8; font-weight:700;">NT$ 0</span>
               </div>
@@ -2971,8 +2992,8 @@
               <div>
                 <span style="color:#16a34a; font-weight:800;">✓</span>
                 ${itModeBadge}
-                <b style="color:#1e293b; margin-left:3px;">${it.productName || '連線好物'}</b>
-                <span style="color:#64748b; font-size:11px; margin-left:4px;">${it.spec || '標準'} × ${it.quantity || 1}</span>
+                <b style="color:#1e293b; margin-left:3px;">${escapeHtml(it.productName || '連線好物')}</b>
+                <span style="color:#64748b; font-size:11px; margin-left:4px;">${escapeHtml(it.spec || '標準')} × ${Number(it.quantity) || 1}</span>
               </div>
               <span style="font-family:'Outfit',sans-serif; font-weight:700; color:#334155;">NT$ ${Number(it.subtotal || 0).toLocaleString()}</span>
             </div>
@@ -2986,10 +3007,10 @@
           <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #f1f5f9; padding-bottom:10px; margin-bottom:12px;">
             <div>
               <div style="font-family:'Outfit',sans-serif; font-size:13.5px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px;">
-                <span>結帳單號：${grp.checkoutId}</span>
+                <span>結帳單號：${escapeHtml(grp.checkoutId)}</span>
                 
               </div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">結帳時間：${grp.orderDate || ''}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">結帳時間：${escapeHtml(grp.orderDate || '')}</div>
             </div>
             <span class="status-badge badge-success" style="font-size:11.5px;">✓ 已完成取貨</span>
           </div>
@@ -3000,11 +3021,11 @@
           </div>
 
           <div style="font-size:12px; color:#475569; background:#f8fafc; padding:10px 12px; border-radius:8px; line-height:1.7; border:1px solid #e2e8f0; margin-bottom:12px;">
-            <div>🚚 配送方式：<b>${parseDeliveryInfo(grp.deliveryAddress).method}</b></div>
-            <div style="margin-top:2px;">📍 門市/地址：<b>${parseDeliveryInfo(grp.deliveryAddress).address}</b></div>
+            <div>🚚 配送方式：<b>${escapeHtml(parseDeliveryInfo(grp.deliveryAddress).method)}</b></div>
+            <div style="margin-top:2px;">📍 門市/地址：<b>${escapeHtml(parseDeliveryInfo(grp.deliveryAddress).address)}</b></div>
             ${grp.trackingNumber ? `
               <div style="margin-top:4px; padding-top:4px; border-top:1px dashed #e2e8f0;">
-                <div>📦 包裹查詢編號：<b style="font-family:'Outfit',sans-serif; color:#2563eb;">${grp.trackingNumber}</b></div>
+                <div>📦 包裹查詢編號：<b style="font-family:'Outfit',sans-serif; color:#2563eb;">${escapeHtml(grp.trackingNumber)}</b></div>
               </div>
             ` : ''}
           </div>

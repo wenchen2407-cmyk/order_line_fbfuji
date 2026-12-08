@@ -1319,7 +1319,14 @@
     let currentSortMode = 'newest';
 
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function sanitizeUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (/^(https?:\/\/|data:image\/|\/|\.\/)/i.test(s)) return s;
+      return '';
     }
 
     // 🏷️ 雙層品類系統核心資料 (優先讀取本地快取，確保離線與同源後台即時同步)
@@ -2050,7 +2057,8 @@
 
     // 初始化 LINE LIFF (身分驗證與後端歸戶自動對齊)
     async function initLiff() {
-      if (urlParams.get('uid')) {
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (isLocal && urlParams.get('uid')) {
         currentUserId = urlParams.get('uid');
         updateOrderLinks();
       }
@@ -2058,7 +2066,6 @@
       if (CONFIG.LIFF_ID && !CONFIG.LIFF_ID.includes('YOUR_LIFF')) {
         try {
           await liff.init({ liffId: CONFIG.LIFF_ID });
-          const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
           if (!liff.isLoggedIn()) {
             if (!isLocal) {
               // 徹底消滅 GUEST：線上環境未登入直接自動導向 LINE 登入授權
@@ -2067,6 +2074,7 @@
             }
           } else {
             const profile = await liff.getProfile();
+            const currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
             currentUserId = profile.userId;
             document.getElementById('userNameText').textContent = profile.displayName || '連線貴賓';
             const vipLine = document.getElementById('vipLineName');
@@ -2085,18 +2093,13 @@
               localStorage.setItem('liff_user_profile', profStr);
             } catch (e) {}
 
-            // 🛡️ 賣家管理員白名單嚴格識別 (比對主管理員 UID 或白名單綁定之 UID，買家絕不出現)
-            const PRIMARY_ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
+            // 🛡️ 賣家管理員狀態識別 (移除硬編碼 UID，僅比對已通過後端驗證之本機管理員快取)
             const cachedAdminUid = localStorage.getItem('line_order_admin_uid');
             const isAdminCached = localStorage.getItem('line_order_is_admin') === '1';
+            const isAdminUser = Boolean(isAdminCached && cachedAdminUid && currentUserId === cachedAdminUid);
 
-            let isAdminUser = false;
-            if (currentUserId === PRIMARY_ADMIN_UID) {
-              isAdminUser = true;
-            } else if (isAdminCached && cachedAdminUid && currentUserId === cachedAdminUid) {
-              isAdminUser = true;
-            } else {
-              // 🚫 非管理員白名單帳號：徹底清理本地管理員標記，確保管理中心按鈕嚴格隱藏
+            if (!isAdminUser) {
+              // 🚫 非管理員帳號：徹底清理本地管理員標記，確保管理中心按鈕嚴格隱藏
               try {
                 localStorage.removeItem('line_order_is_admin');
                 localStorage.removeItem('line_order_admin_uid');
@@ -2105,14 +2108,12 @@
 
             if (isAdminUser) {
               try {
-                localStorage.setItem('line_order_is_admin', '1');
-                localStorage.setItem('line_order_admin_uid', currentUserId);
                 unlockVipGate();
                 const topAdminBtn = document.getElementById('topAdminBtn');
                 if (topAdminBtn) topAdminBtn.style.display = 'inline-flex';
                 const nameElem = document.getElementById('userNameText');
                 if (nameElem) {
-                  const safeName = (profile.displayName || '管理員').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                  const safeName = escapeHtml(profile.displayName || '管理員');
                   nameElem.innerHTML = `${safeName} <span style="font-size:10px; background:#1e293b; color:#38bdf8; padding:1px 6px; border-radius:10px; margin-left:4px; font-weight:700;">👑 賣家</span>`;
                 }
 
@@ -2132,10 +2133,18 @@
             // 🌟 關鍵補發：取得真實 LINE 身分後，立即觸發具名大廳進站通報
             triggerCatalogPageView(true);
 
-            // 若尚未取得本地會員，自動向後端試算表查詢（老客人換機自動解鎖！）
-            if (!isLocallyVerifiedMember() && CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
+            // 若尚未取得本地會員，透過 POST + idToken 向後端試算表安全查詢（老客人換機自動解鎖！）
+            if (!isLocallyVerifiedMember() && currentIdToken && CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
               try {
-                const res = await fetch(`${CONFIG.GAS_API_URL}?action=checkCustomer&userId=${encodeURIComponent(currentUserId)}`);
+                const res = await fetch(CONFIG.GAS_API_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain' },
+                  body: JSON.stringify({
+                    action: 'checkCustomer',
+                    userId: currentUserId,
+                    idToken: currentIdToken
+                  })
+                });
                 const json = await res.json();
                 if (json.success && json.exists && json.profile && json.profile.realName && json.profile.phone) {
                   localStorage.setItem('line_order_customer_profile', JSON.stringify(json.profile));
@@ -2702,9 +2711,11 @@
         if (isThisProdExpired) btnText = '🚫 已截止';
         else if (isAllSpecsSoldOut) btnText = '⚠️ 已售完';
 
+        const safeImgUrl = escapeHtml(sanitizeUrl(imgUrl) || 'https://via.placeholder.com/300');
+        const safeProdName = escapeHtml(prod.name || '未命名商品');
         card.innerHTML = `
           <div class="prod-img-box">
-            <img src="${imgUrl}" alt="${prod.name || ''}" loading="lazy" onerror="this.src='https://via.placeholder.com/300'">
+            <img src="${safeImgUrl}" alt="${safeProdName}" loading="lazy" onerror="this.src='https://via.placeholder.com/300'">
             <div style="position: absolute; top: 8px; left: 8px; max-width: calc(100% - 92px); display: flex; flex-direction: column; gap: 4px; z-index: 2; pointer-events: none;">
               <span class="card-badge ${badgeClass}" style="position: static; box-shadow: 0 1px 3px rgba(0,0,0,0.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${badgeText}</span>
             </div>
@@ -2712,7 +2723,7 @@
             ${deadlineBadgeHtml}
           </div>
           <div class="card-body">
-            <div class="card-title">${prod.name || '未命名商品'}</div>
+            <div class="card-title">${safeProdName}</div>
             ${promoTimeTagHtml}
             <div class="card-prices">
               <span class="card-current-price">${displayPriceText}</span>

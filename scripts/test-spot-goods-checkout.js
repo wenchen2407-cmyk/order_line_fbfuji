@@ -24,8 +24,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getAdminKey } = require('./lib/admin-key');
 
 const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
+const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
+const ADMIN_KEY = getAdminKey('test');
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 let authToken = '';
@@ -154,9 +157,14 @@ async function run() {
     const createdOrderId = orderRes.data && orderRes.data.orderId;
     assert(Boolean(createdOrderId), `成功建立測試訂單編號: ${createdOrderId}`);
 
-    // 3. 回查買家訂單，驗證狀態為「採購成功」
+    // 3. 回查買家訂單，驗證狀態為「採購成功」(POST + 管理員雙重憑證)
     console.log(`  3. 查詢買家名下待結帳清單...`);
-    const userOrdersRes = await sendRequest(`${TEST_GAS_URL}?action=getOrdersByUserId&userId=${testUid}`);
+    const userOrdersRes = await sendRequest(TEST_GAS_URL, 'POST', {
+      action: 'getOrdersByUserId',
+      adminUserId: ADMIN_UID,
+      adminToken: ADMIN_KEY,
+      userId: testUid
+    });
     assert(userOrdersRes.status === 200, '查單請求回應 HTTP 200 OK');
     assert(userOrdersRes.data && userOrdersRes.data.success === true, '查單 API 執行成功');
     const pendingOrders = (userOrdersRes.data && userOrdersRes.data.data && userOrdersRes.data.data.pendingCheckoutOrders) || [];

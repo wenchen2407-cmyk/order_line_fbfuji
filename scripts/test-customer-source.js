@@ -131,9 +131,18 @@ async function runGasApiChecks() {
     const regJson = await regRes.json();
     assert(regJson.success === true, `顧客註冊 API 呼叫成功 (success: true)`);
 
-    // 2. 呼叫 checkCustomer 驗證資料庫實際寫入值
+    // 2. 呼叫 checkCustomer 驗證資料庫實際寫入值 (POST + 管理員雙重憑證)
     console.log(`  ▶️ 查詢 Google Sheets 資料庫顧客真實歸戶資料...`);
-    const checkRes = await fetch(`${TEST_GAS_URL}?action=checkCustomer&userId=${encodeURIComponent(testUid)}`);
+    const checkRes = await fetch(TEST_GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        action: 'checkCustomer',
+        adminUserId: ADMIN_UID,
+        adminToken: ADMIN_KEY,
+        userId: testUid
+      })
+    });
     const checkJson = await checkRes.json();
 
     assert(checkJson.success === true, `checkCustomer 查詢成功`);

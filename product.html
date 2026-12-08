@@ -1109,6 +1109,17 @@
       pictureUrl: 'https://via.placeholder.com/40'
     };
 
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function sanitizeUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (/^(https?:\/\/|data:image\/|\/|\.\/)/i.test(s)) return s;
+      return '';
+    }
+
     // 網址參數取得指定商品 ID (相容 ?p=, ?pid=, ?productId=, ?id=)
     const urlParams = new URLSearchParams(window.location.search);
     const targetProductId = urlParams.get('p') || urlParams.get('pid') || urlParams.get('productId') || urlParams.get('id') || 'P001';
@@ -1222,10 +1233,9 @@
 
     // 1. 初始化 LINE LIFF
     async function initLiff() {
-      // 優先讀取網址列的 uid (方便本地測試或網頁間傳遞)
-      const urlUid = urlParams.get('uid');
-      if (urlUid) {
-        currentUser.userId = urlUid;
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (isLocal && urlParams.get('uid')) {
+        currentUser.userId = urlParams.get('uid');
       }
 
       if (!CONFIG.LIFF_ID || CONFIG.LIFF_ID.includes('YOUR_LIFF')) {
@@ -1235,7 +1245,6 @@
 
       try {
         await liff.init({ liffId: CONFIG.LIFF_ID });
-        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
         if (!liff.isLoggedIn()) {
           if (!isLocal) {
             // 徹底消滅 GUEST / TEST_USER：線上環境未登入自動導向 LINE 快速登入授權
@@ -1246,6 +1255,7 @@
         } else {
           const profile = await liff.getProfile();
           currentUser.userId = profile.userId;
+          currentUser.idToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
           currentUser.displayName = profile.displayName;
           currentUser.pictureUrl = profile.pictureUrl || 'https://via.placeholder.com/40';
 
@@ -1692,10 +1702,11 @@
         counterBadge.textContent = `1 / ${allImgs.length}`;
 
         allImgs.forEach((imgUrl, idx) => {
+          const safeImg = escapeHtml(sanitizeUrl(imgUrl) || 'https://via.placeholder.com/56');
           const thumbBtn = document.createElement('button');
           thumbBtn.type = 'button';
           thumbBtn.className = `image-thumb-btn ${idx === 0 ? 'active' : ''}`;
-          thumbBtn.innerHTML = `<img src="${imgUrl}" alt="圖片 ${idx + 1}" onerror="this.src='https://via.placeholder.com/56'">`;
+          thumbBtn.innerHTML = `<img src="${safeImg}" alt="圖片 ${idx + 1}" onerror="this.src='https://via.placeholder.com/56'">`;
           thumbBtn.onclick = () => {
             mainImgElem.style.opacity = '0.4';
             setTimeout(() => {
@@ -2351,10 +2362,18 @@
         if (overlay) overlay.style.display = 'flex';
       }
 
-      // (2) 以 Google 試算表【顧客歸戶】真實資料為準
-      if (currentUser.userId && currentUser.userId !== 'TEST_USER_999' && CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
+      // (2) 以 Google 試算表【顧客歸戶】真實資料為準 (使用 POST + LIFF idToken 驗證)
+      if (currentUser.idToken && CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
         try {
-          const res = await fetch(`${CONFIG.GAS_API_URL}?action=checkCustomer&userId=${encodeURIComponent(currentUser.userId)}`);
+          const res = await fetch(CONFIG.GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              action: 'checkCustomer',
+              userId: currentUser.userId,
+              idToken: currentUser.idToken
+            })
+          });
           const json = await res.json();
           if (json.success) {
             if (json.exists && json.profile && json.profile.realName && json.profile.phone) {
@@ -2686,15 +2705,7 @@
 
     function updateNavigationLinks() {
       const params = new URLSearchParams();
-      if (currentUser && currentUser.userId && currentUser.userId !== 'TEST_USER_999') {
-        params.set('uid', currentUser.userId);
-      }
-      if (currentUser && currentUser.displayName && currentUser.displayName !== '訪客預覽') {
-        params.set('name', currentUser.displayName);
-      }
-      if (currentUser && currentUser.pictureUrl && !currentUser.pictureUrl.includes('placeholder')) {
-        params.set('avatar', currentUser.pictureUrl);
-      }
+      // 🔐 資安防護：禁止在導航 URL 參數中明文攜帶 uid / name / avatar 等個資
       if (_envParam) {
         params.set('env', _envParam);
       }

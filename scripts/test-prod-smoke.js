@@ -124,12 +124,26 @@ async function runProdSmokeTest() {
   console.log('------------------------------------------------------------------');
   try {
     const freshUid = 'U_NEVER_SEEN_' + Date.now();
-    const resUnregistered = await sendRequest(`${PROD_GAS_URL}?action=checkCustomer&userId=${freshUid}`);
+    // 資安防護驗證：匿名無憑證查詢應遭拒絕
+    const resAnon = await sendRequest(`${PROD_GAS_URL}?action=checkCustomer&userId=${freshUid}`);
+    assert(resAnon.data && resAnon.data.success === false, '匿名無憑證 checkCustomer 查詢已被安全阻擋');
+
+    const resUnregistered = await sendRequest(PROD_GAS_URL, 'POST', {
+      action: 'checkCustomer',
+      adminUserId: ADMIN_UID,
+      adminToken: ADMIN_KEY,
+      userId: freshUid
+    });
     assert(resUnregistered.status === 200, `未註冊 UID 查詢端點回應 HTTP 200 OK`);
     assert(resUnregistered.data && resUnregistered.data.success === true, '會員查詢 API 正常執行 (success === true)');
     assert(resUnregistered.data && resUnregistered.data.exists === false, '未註冊之全新測試 UID 正確判定 exists === false');
 
-    const resExisting = await sendRequest(`${PROD_GAS_URL}?action=checkCustomer&userId=U_PROD_HEALTH_CHECK_TEST`);
+    const resExisting = await sendRequest(PROD_GAS_URL, 'POST', {
+      action: 'checkCustomer',
+      adminUserId: ADMIN_UID,
+      adminToken: ADMIN_KEY,
+      userId: 'U_PROD_HEALTH_CHECK_TEST'
+    });
     assert(resExisting.data && resExisting.data.exists === true, '正式機已歸戶之會員正確判定 exists === true');
     if (resExisting.data && resExisting.data.profile) {
       console.log(`     ↳ 會員身分回顯: ${resExisting.data.profile.userName} (${resExisting.data.profile.memberTier} / ${resExisting.data.profile.lifeStatus})`);

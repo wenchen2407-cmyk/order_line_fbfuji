@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/12/8 下午2:36:35 (Asia/Taipei)
+ * 打包時間：2026/12/8 下午11:10:02 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -51,6 +51,53 @@
   //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
   const WEAK_ADMIN_API_KEYS = ['admin8888'];
   const MIN_ADMIN_API_KEY_LENGTH = 8;
+  const DEFAULT_LIFF_CHANNEL_ID = '2011732923';
+
+/**
+  * 驗證前端傳入之 LINE LIFF ID Token (JWT)，向 LINE 官方 API 換取不可偽造的真實 LINE User ID (sub)
+  * 徹底防堵買家或外部人士僅憑網址 ?uid= 冒充他人查詢訂單或會員個資 (IDOR)
+  */
+  function verifyLineIdToken(idToken) {
+    if (!idToken || typeof idToken !== 'string') return '';
+    const trimmed = idToken.trim();
+    if (!trimmed) return '';
+
+    let channelId = DEFAULT_LIFF_CHANNEL_ID;
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (settSheet) {
+        const data = settSheet.getDataRange().getValues();
+        for (let r = 1; r < data.length; r++) {
+          if (String(data[r][0] || '').trim() === 'LIFF_CHANNEL_ID') {
+            const val = String(data[r][1] || '').trim();
+            if (val) channelId = val;
+            break;
+          }
+        }
+      }
+    } catch (e) { }
+
+    try {
+      const resp = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+        method: 'post',
+        payload: {
+          id_token: trimmed,
+          client_id: channelId
+        },
+        muteHttpExceptions: true
+      });
+      if (resp.getResponseCode() !== 200) {
+        console.warn('LINE ID Token 驗證失敗 HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
+        return '';
+      }
+      const json = JSON.parse(resp.getContentText() || '{}');
+      return json && json.sub ? String(json.sub).trim() : '';
+    } catch (err) {
+      console.warn('LINE ID Token 驗證異常:', err);
+      return '';
+    }
+  }
 
 /**
   * 檢查傳入之 LINE User ID 與安全通行碼 (adminToken) 是否具備管理者權限
@@ -135,6 +182,25 @@
  */
 
 /**
+  * 解析並驗證買家或管理員預覽查詢身分 (防堵 IDOR 越權存取)
+  * 1. 若提供合法 LINE ID Token，一般買家僅能查詢自己的真實 UID (sub)
+  * 2. 若同時通過管理員雙重驗證 (checkIsAdmin)，允許查詢指定 targetUserId (管理員預覽模式)
+  */
+  function resolveAuthorizedUserId(targetUserId, idToken, adminUserId, adminToken) {
+    const cleanTarget = String(targetUserId || '').trim();
+    const verifiedSub = idToken ? verifyLineIdToken(idToken) : '';
+    const effectiveAdminUid = verifiedSub || String(adminUserId || '').trim();
+
+    if (adminToken && effectiveAdminUid && checkIsAdmin(effectiveAdminUid, adminToken)) {
+      return { ok: true, userId: cleanTarget || effectiveAdminUid, isAdmin: true };
+    }
+    if (verifiedSub) {
+      return { ok: true, userId: verifiedSub, isAdmin: false };
+    }
+    return { ok: false, message: '🔒 身分驗證失敗：請透過 LINE 登入或提供有效管理員憑證' };
+  }
+
+/**
   * 處理 GET 請求
   * 支援 actions: 
   * - getProducts (取得所有上架中商品)
@@ -170,11 +236,19 @@
         // 買家單品詳情頁公開 API：嚴格排除採購成本、匯率與毛利等商業機密
         result = getProductDetail(pid);
       } else if (action === 'getOrdersByUserId') {
-        const uid = e.parameter.userId;
-        result = getOrdersForUser(uid);
+        const auth = resolveAuthorizedUserId(e.parameter.userId, e.parameter.idToken, reqUserId, reqAdminToken);
+        if (!auth.ok) {
+          result = { success: false, message: auth.message };
+        } else {
+          result = getOrdersForUser(auth.userId);
+        }
       } else if (action === 'checkCustomer') {
-        const uid = e.parameter.userId;
-        result = checkCustomerExists(uid);
+        const auth = resolveAuthorizedUserId(e.parameter.userId, e.parameter.idToken, reqUserId, reqAdminToken);
+        if (!auth.ok) {
+          result = { success: false, message: auth.message };
+        } else {
+          result = checkCustomerExists(auth.userId);
+        }
       } else if (action === 'getSettings') {
         result = getSystemSettings();
       } else if (action === 'getViewStats') {
@@ -295,8 +369,20 @@
         (postData.data && (postData.data.adminToken || postData.data.token || postData.data.apiKey))
       )) || '';
 
+      const reqIdToken = (postData && (
+        postData.idToken ||
+        (postData.data && postData.data.idToken)
+      )) || '';
+
       // 🛡️ 後台管理專屬寫入與統計操作：強制驗證管理員 LINE UID 白名單與安全通行碼
       const adminProtectedActions = [
+        'getAllProducts',
+        'getCustomerNotifyList',
+        'testTelegram',
+        'recalculateCustomerStats',
+        'setupSpreadsheet',
+        'repairProductCostData',
+        'upgradeCostData',
         'addProduct',
         'updateProduct',
         'batchUpdateProducts',
@@ -320,7 +406,39 @@
       }
 
       let result = {};
-      if (action === 'createOrder') {
+      if (action === 'verifyAdmin') {
+        const isAdmin = checkIsAdmin(reqAdminId, reqAdminToken);
+        result = { success: isAdmin, isAdmin: isAdmin, userId: reqAdminId };
+      } else if (action === 'getAllProducts') {
+        result = getProductsList(true, true);
+        result.isAdmin = true;
+      } else if (action === 'getCustomerNotifyList') {
+        result = getCustomerNotifyList();
+      } else if (action === 'testTelegram') {
+        result = sendTelegramMessage('🔔 <b>【連線系統測試】</b>\n恭喜！您的 Telegram 機器人已成功與 Google Apps Script 建立即時連線！\n• <b>訪客稱呼</b>：系統管理員\n• <b>連線時間</b>：' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss'));
+      } else if (action === 'recalculateCustomerStats') {
+        result = recalculateCustomerStats();
+      } else if (action === 'setupSpreadsheet') {
+        result = { success: true, message: setupSpreadsheet() };
+      } else if (action === 'repairProductCostData' || action === 'upgradeCostData') {
+        result = { success: true, message: upgradeExistingProductsToFormula() };
+      } else if (action === 'getOrdersByUserId') {
+        const targetUid = (postData.data && postData.data.userId) || postData.userId || '';
+        const auth = resolveAuthorizedUserId(targetUid, reqIdToken, reqAdminId, reqAdminToken);
+        if (!auth.ok) {
+          result = { success: false, message: auth.message };
+        } else {
+          result = getOrdersForUser(auth.userId);
+        }
+      } else if (action === 'checkCustomer') {
+        const targetUid = (postData.data && postData.data.userId) || postData.userId || '';
+        const auth = resolveAuthorizedUserId(targetUid, reqIdToken, reqAdminId, reqAdminToken);
+        if (!auth.ok) {
+          result = { success: false, message: auth.message };
+        } else {
+          result = checkCustomerExists(auth.userId);
+        }
+      } else if (action === 'createOrder') {
         result = handleCreateOrder(postData.data);
       } else if (action === 'registerCustomer') {
         result = handleRegisterCustomer(postData.data);
