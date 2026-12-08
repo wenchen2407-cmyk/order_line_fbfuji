@@ -2725,15 +2725,6 @@
 
     function continueShopping() {
       const params = new URLSearchParams();
-      if (currentUser && currentUser.userId && currentUser.userId !== 'TEST_USER_999') {
-        params.set('uid', currentUser.userId);
-      }
-      if (currentUser && currentUser.displayName && currentUser.displayName !== '訪客預覽') {
-        params.set('name', currentUser.displayName);
-      }
-      if (currentUser && currentUser.pictureUrl && !currentUser.pictureUrl.includes('placeholder')) {
-        params.set('avatar', currentUser.pictureUrl);
-      }
       if (_envParam) {
         params.set('env', _envParam);
       }
@@ -2744,25 +2735,6 @@
 
     function goToMyOrders() {
       const params = new URLSearchParams();
-      let uid = (currentUser && currentUser.userId !== 'TEST_USER_999') ? currentUser.userId : (urlParams.get('uid') || '');
-      let name = (currentUser && currentUser.displayName !== '訪客預覽') ? currentUser.displayName : (urlParams.get('name') || '');
-      let avatar = (currentUser && !currentUser.pictureUrl.includes('placeholder')) ? currentUser.pictureUrl : (urlParams.get('avatar') || '');
-
-      if (!uid || !name) {
-        try {
-          const cached = localStorage.getItem('liff_user_profile') || sessionStorage.getItem('liff_user_profile');
-          if (cached) {
-            const p = JSON.parse(cached);
-            if (!uid && p.userId) uid = p.userId;
-            if (!name && p.displayName) name = p.displayName;
-            if (!avatar && p.pictureUrl) avatar = p.pictureUrl;
-          }
-        } catch (err) { }
-      }
-
-      if (uid) params.set('uid', uid);
-      if (name) params.set('name', name);
-      if (avatar) params.set('avatar', avatar);
       if (_envParam) {
         params.set('env', _envParam);
       }

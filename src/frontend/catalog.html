@@ -2035,15 +2035,7 @@
 
     function updateOrderLinks() {
       const params = new URLSearchParams();
-      if (currentUserId && currentUserId !== 'TEST_USER_999') params.set('uid', currentUserId);
-      const nameElem = document.getElementById('userNameText');
-      if (nameElem && nameElem.textContent && nameElem.textContent !== '連線貴賓') {
-        params.set('name', nameElem.textContent);
-      }
-      const avatarElem = document.getElementById('userAvatar');
-      if (avatarElem && avatarElem.src && !avatarElem.src.includes('placeholder')) {
-        params.set('avatar', avatarElem.src);
-      }
+      if (_envParam) params.set('env', _envParam);
       params.set('v', APP_VER);
       const queryStr = params.toString() ? `?${params.toString()}` : '';
 
@@ -2568,10 +2560,9 @@
       paginatedProducts.forEach(prod => {
         const card = document.createElement('a');
         card.className = 'prod-card';
-        // 點擊卡片跳轉至下單頁，帶入 p 與 uid 及防快取版本號 (並維持 ?env=test 環境參數)
-        const uidParam = currentUserId ? `&uid=${encodeURIComponent(currentUserId)}` : '';
+        // 點擊卡片跳轉至下單頁，僅帶入商品 ID 與防快取版本號 (禁止於 URL 暴露 uid 個資)
         const envCarry = _envParam ? `&env=${encodeURIComponent(_envParam)}` : '';
-        card.href = `product.html?p=${encodeURIComponent(prod.id)}${uidParam}${envCarry}&v=${APP_VER}`;
+        card.href = `product.html?p=${encodeURIComponent(prod.id)}${envCarry}&v=${APP_VER}`;
 
         const imgUrl = getSafeImageUrl(prod.imageUrl);
         const rawPriceNum = Number(prod.price) || 0;
