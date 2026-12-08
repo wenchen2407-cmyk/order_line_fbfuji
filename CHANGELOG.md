@@ -5,6 +5,33 @@
 
 ---
 
+## [v2.5.1] - 2026-12-08
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @62** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 線上生產營運環境 |
+| **正式機前端** | GitHub Pages (`origin/main`) | **Commit `dedcaa4`** | 管理後台通行碼提示移除 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @50** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 測試驗證環境 |
+| **線上巡檢** | 正式機唯讀巡檢 | **11 / 11 項 PASS** | 權限拒絕與正常讀取驗證 |
+
+---
+
+### 🐞 安全修復 (Security Fixed)
+- 管理後台通行碼不再內建預設值；【系統設定】`ADMIN_API_KEY` 未設定、少於 8 碼或為舊預設值時，一律拒絕所有管理操作。
+- 會員動態紀錄讀取與試算表結構升級指令，POST 路徑補上管理者權限驗證。
+- 匯款回報必須帶買家 ID，且僅能更新本人名下訂單。
+- 停用正式機舊部署 (@57、@58)。
+
+### ⚡ 調整 (Changed)
+- 測試腳本改由環境變數或本機 `.admin-keys.local.json`（不入版控）讀取通行碼，並指向現行測試部署。
+
+### 🛡️ 驗測紀錄 (Safeguards)
+- 測試機回歸驗測通過；`test-three-track-modes.js` 31/33，2 項失敗於本次修改前即存在，已列入待辦。
+- 資料庫實體結構無變更。
+
+---
+
 ## [v2.5.0] - 2026-12-04
 
 ### 📌 部署端點對照表 (Deployment Manifest)
