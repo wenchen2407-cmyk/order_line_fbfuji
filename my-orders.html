@@ -2374,15 +2374,6 @@
       }
 
       const catalogParams = new URLSearchParams();
-      if (currentUserId && currentUserId !== 'TEST_USER_999') {
-        catalogParams.set('uid', currentUserId);
-      }
-      if (currentUserName && currentUserName !== '連線貴賓' && currentUserName !== 'LINE 買家') {
-        catalogParams.set('name', currentUserName);
-      }
-      if (currentUserAvatar && !currentUserAvatar.includes('placeholder')) {
-        catalogParams.set('avatar', currentUserAvatar);
-      }
       if (urlParams.get('demo') === '1') {
         catalogParams.set('demo', '1');
       }
