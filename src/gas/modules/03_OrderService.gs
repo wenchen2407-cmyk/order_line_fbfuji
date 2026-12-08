@@ -672,6 +672,10 @@
   * 送出後將狀態更新為「對帳中，待出貨」
   */
   function handleReportPayment(data) {
+    data = data || {};
+    const reqUserId = String(data.userId || '').trim();
+    if (!reqUserId) return { success: false, message: '缺少買家 ID，無法回報匯款' };
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
     if (!orderSheet) return { success: false, message: '訂單表不存在' };
@@ -688,8 +692,11 @@
       // 嚴格排除缺貨斷貨、已取消商品
       if (shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消')) continue;
 
-      const isTarget = (data.orderId && rows[i][0] === data.orderId) || 
-                      (data.userId && rows[i][2] === data.userId && (rows[i][16] === '待付款' || rows[i][16] === '已回報待對帳' || shipStatus === '已完成結帳待出貨'));
+      // 🔐 訂單歸屬驗證：僅允許更新「本人 userId」名下之訂單，杜絕僅憑 orderId 竄改他人付款狀態
+      if (String(rows[i][2] || '').trim() !== reqUserId) continue;
+
+      const isTarget = (data.orderId && String(rows[i][0] || '').trim() === String(data.orderId).trim()) ||
+                      (!data.orderId && (rows[i][16] === '待付款' || rows[i][16] === '已回報待對帳' || shipStatus === '已完成結帳待出貨'));
       if (isTarget) {
         const rowIndex = i + 1;
         orderSheet.getRange(rowIndex, 17).setValue('對帳中，待出貨'); // 付款狀態

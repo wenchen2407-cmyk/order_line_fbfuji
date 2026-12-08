@@ -15,7 +15,7 @@ const https = require('https');
 
 const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
 const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
-const ADMIN_KEY = 'admin8888';
+const ADMIN_KEY = require('./lib/admin-key').getAdminKey('prod');
 
 function sendRequest(url, method = 'GET', data = null) {
   return new Promise((resolve, reject) => {

@@ -178,7 +178,10 @@
         'getViewStats',
         'getCheckoutParcels',
         'getProcurementOrders',
-        'saveCategoryTree'
+        'saveCategoryTree',
+        'getCustomerLogs',               // 🔐 會員動態 Log 含 LINE UID 與顯示名稱，禁止匿名讀取
+        'upgradeSheets',                 // 🔐 試算表結構升級屬管理寫入操作
+        'upgradeOrderAndCustomerSheets'
       ];
       if (adminProtectedActions.includes(action) && !checkIsAdmin(reqAdminId, reqAdminToken)) {
         return jsonResponse({

@@ -20,9 +20,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbzHdEBRN4OsqvXECkypDGvt_NHOjlAxet_9KP3LeaBJgzRlt478i-qhwDl7WmxcdGch/exec';
+const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
-const ADMIN_KEY = 'admin8888';
+const ADMIN_KEY = require('./lib/admin-key').getAdminKey('test');
 const LOCAL_HOST = 'http://localhost:8888';
 
 const ROOT_DIR = path.resolve(__dirname, '..');

@@ -248,7 +248,7 @@
       ['STORE_NAME', 'W.W.連線代購', '商店名稱'],
       ['COD_MART_NOTICE', '整理完畢後，賣家將於群組或私訊發送專屬賣貨便/好賣+賣場連結供您下單出貨！', '賣貨便/好賣+ 提示說明'],
       ['ADMIN_LINE_UIDS', 'Uee7765ed3c1819cb94fd404cfab8553b', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔)'],
-      ['ADMIN_API_KEY', 'admin8888', '管理後台安全通行碼 (PIN 碼)，忘記時可直接在此欄位查看或修改'],
+      ['ADMIN_API_KEY', '', '管理後台安全通行碼 (PIN 碼)，必須自訂 8 碼以上隨機字串；留空時所有管理操作一律拒絕'],
       ['TELEGRAM_BOT_TOKEN', '', 'Telegram 機器人 Token (由 @BotFather 取得，留空則不推播)'],
       ['TELEGRAM_CHAT_ID', '', 'Telegram 接收通報的 Chat ID (個人 ID 或群組 ID)'],
       ['TELEGRAM_NOTIFY_PAGE_VIEWS', 'YES', '是否將進站與商品瀏覽通報傳送到 Telegram (YES/NO)'],

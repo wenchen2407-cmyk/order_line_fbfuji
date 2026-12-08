@@ -5740,13 +5740,13 @@
               UID: ${escapeHtml(currentAdminUserId)}
             </div><br>
             為確保顧客個資與商業機密安全，請輸入<b>安全通行碼 (PIN)</b> 解鎖：<br>
-            <span style="font-size:12px; color:#64748b;">(預設為 <code>admin8888</code>，輸入一次即自動記住於本裝置)</span>
+            <span style="font-size:12px; color:#64748b;">(輸入一次即自動記住於本裝置)</span>
           `;
         }
         if (gateActions) {
           gateActions.innerHTML = `
             <div style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px; align-items:center;">
-              <input type="password" id="inputAdminPin" placeholder="請輸入通行碼 (預設 admin8888)" style="width:100%; padding:12px 16px; border:2px solid #cbd5e1; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
+              <input type="password" id="inputAdminPin" placeholder="請輸入安全通行碼" style="width:100%; padding:12px 16px; border:2px solid #cbd5e1; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
               <button type="button" onclick="submitAdminPin()" style="width:100%; padding:12px 20px; font-size:15px; background:#06c755; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:800; box-shadow:0 4px 12px rgba(6,199,85,0.25);">
                 🚀 驗證通行碼並進入後台
               </button>
@@ -5835,7 +5835,7 @@
         if (gateActions) {
           gateActions.innerHTML = `
             <div style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px; align-items:center;">
-              <input type="password" id="inputAdminPinRetry" placeholder="重新輸入通行碼 (預設 admin8888)" style="width:100%; padding:12px 16px; border:2px solid #ef4444; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
+              <input type="password" id="inputAdminPinRetry" placeholder="重新輸入安全通行碼" style="width:100%; padding:12px 16px; border:2px solid #ef4444; border-radius:10px; font-size:15px; text-align:center; letter-spacing:2px;" autocomplete="off" onkeydown="if(event.key==='Enter') submitAdminPin()" />
               <button type="button" onclick="submitAdminPin()" style="width:100%; padding:12px 20px; font-size:15px; background:#06c755; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:800; box-shadow:0 4px 12px rgba(6,199,85,0.25);">
                 🔄 重新驗證通行碼
               </button>
@@ -5860,7 +5860,7 @@
       const pinInp = document.getElementById('inputAdminPin') || document.getElementById('inputAdminPinRetry');
       const pin = (pinInp ? pinInp.value : '').trim();
       if (!pin) {
-        alert('請輸入安全通行碼！(預設 admin8888)');
+        alert('請輸入安全通行碼！');
         return;
       }
       currentAdminToken = pin;
@@ -5873,7 +5873,7 @@
 
     // 變更/重設安全通行碼
     function resetAdminPin() {
-      const newPin = prompt('請輸入新的管理員安全通行碼 (PIN)：\n(注意：請確認已在 Google 試算表【系統設定】ADMIN_API_KEY 同步修改)', currentAdminToken || 'admin8888');
+      const newPin = prompt('請輸入新的管理員安全通行碼 (PIN)：\n(注意：請確認已在 Google 試算表【系統設定】ADMIN_API_KEY 同步修改)', '');
       if (newPin !== null && newPin.trim()) {
         currentAdminToken = newPin.trim();
         try {

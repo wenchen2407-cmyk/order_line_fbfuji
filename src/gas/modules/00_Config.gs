@@ -32,8 +32,10 @@
     'Uee7765ed3c1819cb94fd404cfab8553b' // 賣家主要管理員
   ];
 
-  // 預設管理員安全通行碼 (忘記時可直接至 Google 試算表【系統設定】ADMIN_API_KEY 欄位查看或自訂修改)
-  const DEFAULT_ADMIN_API_KEY = 'admin8888';
+  // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
+  //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
+  const WEAK_ADMIN_API_KEYS = ['admin8888'];
+  const MIN_ADMIN_API_KEY_LENGTH = 8;
 
 /**
   * 檢查傳入之 LINE User ID 與安全通行碼 (adminToken) 是否具備管理者權限
@@ -48,7 +50,7 @@
     const token = String(adminToken || '').trim();
 
     let isUidWhitelisted = DEFAULT_ADMIN_LINE_UIDS.includes(uid);
-    let expectedToken = DEFAULT_ADMIN_API_KEY;
+    let expectedToken = '';
 
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -73,7 +75,13 @@
     // 1. UID 必須在白名單內
     if (!isUidWhitelisted) return false;
 
-    // 2. 雙重驗證：安全通行碼 (Token) 必須正確
+    // 2. 通行碼未設定、過短或為已公開之弱密碼 → 一律拒絕
+    if (!expectedToken || expectedToken.length < MIN_ADMIN_API_KEY_LENGTH || WEAK_ADMIN_API_KEYS.includes(expectedToken)) {
+      console.warn('⚠️ 【系統設定】ADMIN_API_KEY 未設定或強度不足，已拒絕所有管理操作。');
+      return false;
+    }
+
+    // 3. 雙重驗證：安全通行碼 (Token) 必須正確
     if (token && token === expectedToken) {
       return true;
     }

@@ -153,7 +153,7 @@ function httpsGet(url) {
   });
 }
 
-const TEST_GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyCiZe_hwPCPCCNA2-I81OR7pEwezhLW_sAH6R7FNdvucduQi9sr9lq6ZmjxKNKvuYC/exec';
+const TEST_GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 
 (async () => {
   await asyncTest('測試機 GAS getProducts API 連通性與欄位結構檢測', async () => {

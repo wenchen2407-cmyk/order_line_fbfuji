@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/12/3 下午8:24:51 (Asia/Taipei)
+ * 打包時間：2026/12/8 下午2:36:35 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -47,8 +47,10 @@
     'Uee7765ed3c1819cb94fd404cfab8553b' // 賣家主要管理員
   ];
 
-  // 預設管理員安全通行碼 (忘記時可直接至 Google 試算表【系統設定】ADMIN_API_KEY 欄位查看或自訂修改)
-  const DEFAULT_ADMIN_API_KEY = 'admin8888';
+  // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
+  //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
+  const WEAK_ADMIN_API_KEYS = ['admin8888'];
+  const MIN_ADMIN_API_KEY_LENGTH = 8;
 
 /**
   * 檢查傳入之 LINE User ID 與安全通行碼 (adminToken) 是否具備管理者權限
@@ -63,7 +65,7 @@
     const token = String(adminToken || '').trim();
 
     let isUidWhitelisted = DEFAULT_ADMIN_LINE_UIDS.includes(uid);
-    let expectedToken = DEFAULT_ADMIN_API_KEY;
+    let expectedToken = '';
 
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -88,7 +90,13 @@
     // 1. UID 必須在白名單內
     if (!isUidWhitelisted) return false;
 
-    // 2. 雙重驗證：安全通行碼 (Token) 必須正確
+    // 2. 通行碼未設定、過短或為已公開之弱密碼 → 一律拒絕
+    if (!expectedToken || expectedToken.length < MIN_ADMIN_API_KEY_LENGTH || WEAK_ADMIN_API_KEYS.includes(expectedToken)) {
+      console.warn('⚠️ 【系統設定】ADMIN_API_KEY 未設定或強度不足，已拒絕所有管理操作。');
+      return false;
+    }
+
+    // 3. 雙重驗證：安全通行碼 (Token) 必須正確
     if (token && token === expectedToken) {
       return true;
     }
@@ -298,7 +306,10 @@
         'getViewStats',
         'getCheckoutParcels',
         'getProcurementOrders',
-        'saveCategoryTree'
+        'saveCategoryTree',
+        'getCustomerLogs',               // 🔐 會員動態 Log 含 LINE UID 與顯示名稱，禁止匿名讀取
+        'upgradeSheets',                 // 🔐 試算表結構升級屬管理寫入操作
+        'upgradeOrderAndCustomerSheets'
       ];
       if (adminProtectedActions.includes(action) && !checkIsAdmin(reqAdminId, reqAdminToken)) {
         return jsonResponse({
@@ -2247,6 +2258,10 @@
   * 送出後將狀態更新為「對帳中，待出貨」
   */
   function handleReportPayment(data) {
+    data = data || {};
+    const reqUserId = String(data.userId || '').trim();
+    if (!reqUserId) return { success: false, message: '缺少買家 ID，無法回報匯款' };
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
     if (!orderSheet) return { success: false, message: '訂單表不存在' };
@@ -2263,8 +2278,11 @@
       // 嚴格排除缺貨斷貨、已取消商品
       if (shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消')) continue;
 
-      const isTarget = (data.orderId && rows[i][0] === data.orderId) || 
-                      (data.userId && rows[i][2] === data.userId && (rows[i][16] === '待付款' || rows[i][16] === '已回報待對帳' || shipStatus === '已完成結帳待出貨'));
+      // 🔐 訂單歸屬驗證：僅允許更新「本人 userId」名下之訂單，杜絕僅憑 orderId 竄改他人付款狀態
+      if (String(rows[i][2] || '').trim() !== reqUserId) continue;
+
+      const isTarget = (data.orderId && String(rows[i][0] || '').trim() === String(data.orderId).trim()) ||
+                      (!data.orderId && (rows[i][16] === '待付款' || rows[i][16] === '已回報待對帳' || shipStatus === '已完成結帳待出貨'));
       if (isTarget) {
         const rowIndex = i + 1;
         orderSheet.getRange(rowIndex, 17).setValue('對帳中，待出貨'); // 付款狀態
@@ -4365,7 +4383,7 @@ function testTelegramInEditor() {
       ['STORE_NAME', 'W.W.連線代購', '商店名稱'],
       ['COD_MART_NOTICE', '整理完畢後，賣家將於群組或私訊發送專屬賣貨便/好賣+賣場連結供您下單出貨！', '賣貨便/好賣+ 提示說明'],
       ['ADMIN_LINE_UIDS', 'Uee7765ed3c1819cb94fd404cfab8553b', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔)'],
-      ['ADMIN_API_KEY', 'admin8888', '管理後台安全通行碼 (PIN 碼)，忘記時可直接在此欄位查看或修改'],
+      ['ADMIN_API_KEY', '', '管理後台安全通行碼 (PIN 碼)，必須自訂 8 碼以上隨機字串；留空時所有管理操作一律拒絕'],
       ['TELEGRAM_BOT_TOKEN', '', 'Telegram 機器人 Token (由 @BotFather 取得，留空則不推播)'],
       ['TELEGRAM_CHAT_ID', '', 'Telegram 接收通報的 Chat ID (個人 ID 或群組 ID)'],
       ['TELEGRAM_NOTIFY_PAGE_VIEWS', 'YES', '是否將進站與商品瀏覽通報傳送到 Telegram (YES/NO)'],

@@ -14,3 +14,6 @@ prototypes/
 .clasp.prod.json
 
 
+
+# 管理員通行碼本機檔（絕不推上 GitHub）
+.admin-keys.local.json
