@@ -49,6 +49,62 @@
   const ADMIN_ALERT_EMAIL = '';
   const DEFAULT_ADMIN_LINE_UIDS = [];
 
+  // 🛡️ 正式與測試專案 Script ID 僅供後端內部白名單判定環境用，嚴禁輸出至任何前端回應或公開日誌
+  const TEST_GAS_SCRIPT_ID = '1dplRXCSHf9Mbnniy6ga7mJ2Zl0ow9-gmcds87gXsjhLERU5rdhHiqTsa';
+  const PROD_GAS_SCRIPT_ID = '1fAVXoZ_b2NwKTha-vuxG1xOOdn_Nt_OwnuMnA7aibpvCScyG3VcveXBQ';
+
+/**
+  * 解析目前 GAS 執行環境狀態 (僅依據 ScriptApp.getScriptId() 明確白名單與 ScriptProperties APP_ENV，不採信任何前端參數)
+  * 僅明確符合 TEST_GAS_SCRIPT_ID 或 PROD_GAS_SCRIPT_ID 者方能通過；未知 Script ID、矛盾或例外一律 mismatch: true (Fail-Closed)
+  */
+  function resolveGasEnvironmentState() {
+    let scriptId = '';
+    let readError = false;
+    try {
+      if (typeof ScriptApp !== 'undefined' && typeof ScriptApp.getScriptId === 'function') {
+        scriptId = String(ScriptApp.getScriptId() || '').trim();
+      } else {
+        readError = true;
+      }
+      if (!scriptId) {
+        readError = true;
+      }
+    } catch (e) {
+      readError = true;
+    }
+
+    let appEnv = '';
+    try {
+      const props = PropertiesService.getScriptProperties();
+      const rawEnv = props ? props.getProperty('APP_ENV') : null;
+      if (rawEnv) appEnv = String(rawEnv).trim().toLowerCase();
+    } catch (e) {
+      readError = true;
+    }
+
+    const isTestScript = Boolean(scriptId && scriptId === TEST_GAS_SCRIPT_ID);
+    const isProdScript = Boolean(scriptId && scriptId === PROD_GAS_SCRIPT_ID);
+    const isKnownScript = isTestScript || isProdScript;
+    const mismatch = Boolean(
+      readError ||
+      !isKnownScript ||
+      (appEnv === 'prod' && !isProdScript) ||
+      (appEnv === 'test' && !isTestScript) ||
+      (appEnv && appEnv !== 'prod' && appEnv !== 'test')
+    );
+
+    return {
+      isTest: Boolean(isTestScript || appEnv === 'test'),
+      isProd: Boolean(isProdScript && !mismatch),
+      mismatch: mismatch
+    };
+  }
+
+  function isTestGasEnvironment() {
+    const state = resolveGasEnvironmentState();
+    return Boolean(state.isTest || state.mismatch);
+  }
+
   // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
   //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
   const WEAK_ADMIN_API_KEYS = ['admin8888'];

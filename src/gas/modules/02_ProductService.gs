@@ -930,6 +930,51 @@
     return null;
   }
 
+/**
+  * 共用 Google Drive 上傳目標資料夾解析：
+  * - 測試環境：嚴格 Fail-Closed，僅允許使用測試 GAS 自身設定之 DRIVE_FOLDER_ID；
+  *   設定缺失、空值、資料夾不存在或權限異常時立即停止，絕不呼叫 getFoldersByName 或建立新資料夾。
+  * - 正式環境：優先使用正式 DRIVE_FOLDER_ID，並保留既有向下相容備援行為。
+  */
+  function resolveUploadDriveFolder() {
+    const envState = resolveGasEnvironmentState();
+    if (envState.mismatch) {
+      console.error('resolveUploadDriveFolder 阻斷：GAS 執行環境設定與 ScriptProperties APP_ENV 不一致');
+      return { ok: false, message: '圖片上傳環境設定異常，請聯絡管理員' };
+    }
+
+    const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
+    if (envState.isTest) {
+      if (!folderId) {
+        console.error('resolveUploadDriveFolder 阻斷 (測試環境)：未設定測試專用 DRIVE_FOLDER_ID');
+        return { ok: false, message: '圖片上傳環境設定異常，請聯絡管理員' };
+      }
+      try {
+        const folder = DriveApp.getFolderById(folderId);
+        if (!folder || !folder.getName()) {
+          throw new Error('INVALID_TEST_FOLDER');
+        }
+        return { ok: true, folder: folder, isTest: true, autoCreated: false };
+      } catch (e) {
+        console.error('resolveUploadDriveFolder 阻斷 (測試環境)：無法存取指定測試資料夾');
+        return { ok: false, message: '圖片上傳環境設定異常，請聯絡管理員' };
+      }
+    }
+
+    // 正式環境：維持既有讀取與向下相容邏輯
+    try {
+      if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
+      const folder = DriveApp.getFolderById(folderId);
+      return { ok: true, folder: folder, isTest: false, autoCreated: false };
+    } catch (e) {
+      const folderName = 'LINE代購_商品圖片庫';
+      const folders = DriveApp.getFoldersByName(folderName);
+      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+      folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return { ok: true, folder: folder, isTest: false, autoCreated: true };
+    }
+  }
+
   function handleUploadImages(data) {
     const MAX_UPLOAD_COUNT = 10;
     const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -966,17 +1011,11 @@
         validatedFiles.push({ decoded: decoded, fmt: fmt });
       }
 
-      let folder;
-      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
-      try {
-        if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
-        folder = DriveApp.getFolderById(folderId);
-      } catch (e) {
-        const folderName = 'LINE代購_商品圖片庫';
-        const folders = DriveApp.getFoldersByName(folderName);
-        folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-        folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const folderRes = resolveUploadDriveFolder();
+      if (!folderRes.ok || !folderRes.folder) {
+        return { success: false, message: folderRes.message || '圖片上傳環境設定異常，請聯絡管理員' };
       }
+      const folder = folderRes.folder;
 
       const uploadedUrls = [];
       for (let i = 0; i < validatedFiles.length; i++) {
@@ -1001,20 +1040,18 @@
   * 測試並激活 Google Drive 權限（可在 GAS 編輯器上方下拉選單直接點「執行」測試）
   */
   function testDrivePermission() {
-    try {
-      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
-      if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
-      const folder = DriveApp.getFolderById(folderId);
-      Logger.log('✅ 成功連接指定之 Google Drive 資料夾：' + folder.getName());
-      return 'OK: ' + folder.getName();
-    } catch (e) {
-      const folderName = 'LINE代購_商品圖片庫';
-      const folders = DriveApp.getFoldersByName(folderName);
-      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-      folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      Logger.log('✅ 已成功授權 Google Drive，並自動連結/建立「' + folderName + '」資料夾！(ID: ' + folder.getId() + ')');
+    const folderRes = resolveUploadDriveFolder();
+    if (!folderRes.ok || !folderRes.folder) {
+      Logger.log('❌ Drive 資料夾檢查失敗：' + (folderRes.message || '圖片上傳環境設定異常'));
+      return 'ERROR: ' + (folderRes.message || '圖片上傳環境設定異常');
+    }
+    const folder = folderRes.folder;
+    if (folderRes.autoCreated) {
+      Logger.log('✅ 已成功授權 Google Drive，並自動連結/建立「' + folder.getName() + '」資料夾！');
       return 'OK (Auto Folder): ' + folder.getName();
     }
+    Logger.log('✅ 成功連接指定之 Google Drive 資料夾：' + folder.getName());
+    return 'OK: ' + folder.getName();
   }
 
 /**
