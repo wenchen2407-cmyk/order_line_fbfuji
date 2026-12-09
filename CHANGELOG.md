@@ -5,6 +5,39 @@
 
 ---
 
+## [v2.5.3] - 2026-12-09
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @64** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 線上生產營運環境 |
+| **正式機前端** | GitHub Pages (`origin/main`) | **Commit `35bccc2`** | 寫入端點驗證、站點 0 XSS 與 CSP/SRI 強化 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @53** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 測試驗證環境 |
+| **線上巡檢** | 正式機煙霧測試 + 寫入端點資安實測 | **17 / 17 PASS + 寫入端點 10 / 10 PASS** | 100% 生產就緒 |
+
+---
+
+### 🔐 安全強化與修正 (Security Fixed)
+- **買家寫入型 API 全鏈路 `idToken` 身分驗證閉環**：
+  - [01_Router.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/01_Router.gs) 針對 `createOrder`、`registerCustomer`、`checkoutOrders`、`confirmReceived`、`reportPayment` 5 個買家寫入端點全面先執行 `resolveAuthorizedUserId()`，並以驗證後之真實 LINE `sub` 強制覆寫 `writeData.userId`，徹底阻斷冒名下單、竄改歸戶、冒名結帳、假末五碼與惡意確認收貨。
+  - 逾時 `idToken` 統一回傳 `authExpired: true`；[index.html](file:///Users/wen/projects/Project%20LINE%20Order/index.html)、[product.html](file:///Users/wen/projects/Project%20LINE%20Order/product.html)、[my-orders.html](file:///Users/wen/projects/Project%20LINE%20Order/my-orders.html) 均已支援無感導向 `liff.login()` 刷新身分。
+- **補齊 `my-orders.html` 匯款回報失敗防呆**：
+  - 修復 `reportPayment` 與 `confirmReceived` / `checkoutOrders` 未嚴格檢查 `json.success === true` 即顯示成功的問題，失敗或斷線時改為明確提示重試並保留表單。
+- **補齊管理後台第 0 站 Stored XSS**：
+  - [admin-card-generator.html](file:///Users/wen/projects/Project%20LINE%20Order/admin-card-generator.html) `renderStation0Procure()` 中 `b.orderId`、`b.name`、`b.phone` 全數套用 `escapeHtml()`；並為 `syncParcelStatusToGAS` 備援 `confirmReceived` 補上管理員雙重憑證。
+- **縱深防禦全面補齊 (SRI / `rel="noopener noreferrer"` / CSP)**：
+  - 為 `xlsx@0.18.5` 補上 `SHA-384` SRI `integrity` 與 `crossorigin="anonymous"`。
+  - 為全站 4 處 `target="_blank"` 連結補上 `rel="noopener noreferrer"`。
+  - 為 [index.html](file:///Users/wen/projects/Project%20LINE%20Order/index.html)、[catalog.html](file:///Users/wen/projects/Project%20LINE%20Order/catalog.html)、[product.html](file:///Users/wen/projects/Project%20LINE%20Order/product.html)、[my-orders.html](file:///Users/wen/projects/Project%20LINE%20Order/my-orders.html)、[admin-card-generator.html](file:///Users/wen/projects/Project%20LINE%20Order/admin-card-generator.html)、[sop-workflow.html](file:///Users/wen/projects/Project%20LINE%20Order/sop-workflow.html) 加上經實機驗證通過之 `Content-Security-Policy` Meta 標頭。
+
+### 🛡️ 驗測紀錄 (Safeguards)
+- `node scripts/build-gas.js`：7 個模組、63 個函式、5,664 行代碼，100% 通過 V8 語法檢測。
+- 測試機 `@53`：`test-spot-goods-checkout.js` 22/22 PASS、寫入端點資安驗證 10/10 PASS。
+- 正式機 `@64`：`test-prod-smoke.js` **17/17 PASS**、寫入端點資安驗證 **10/10 PASS**。
+- 資料庫實體結構無變更。
+
+---
+
 ## [v2.5.2] - 2026-12-09
 
 ### 📌 部署端點對照表 (Deployment Manifest)
