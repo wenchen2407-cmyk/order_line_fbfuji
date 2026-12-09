@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/12/8 下午11:10:02 (Asia/Taipei)
+ * 打包時間：2026/12/9 上午1:31:57 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -197,7 +197,13 @@
     if (verifiedSub) {
       return { ok: true, userId: verifiedSub, isAdmin: false };
     }
-    return { ok: false, message: '🔒 身分驗證失敗：請透過 LINE 登入或提供有效管理員憑證' };
+    return {
+      ok: false,
+      authExpired: Boolean(idToken),
+      message: idToken
+        ? '🔒 LINE 登入憑證已逾時，請重新整理頁面以同步身分'
+        : '🔒 身分驗證失敗：請透過 LINE 登入或提供有效管理員憑證'
+    };
   }
 
 /**
@@ -438,22 +444,32 @@
         } else {
           result = checkCustomerExists(auth.userId);
         }
-      } else if (action === 'createOrder') {
-        result = handleCreateOrder(postData.data);
-      } else if (action === 'registerCustomer') {
-        result = handleRegisterCustomer(postData.data);
-      } else if (action === 'checkoutOrders') {
-        result = handleCheckoutOrders(postData.data);
-      } else if (action === 'confirmReceived') {
-        result = handleConfirmReceived(postData.data);
+      } else if (action === 'createOrder' || action === 'registerCustomer' || action === 'checkoutOrders' || action === 'confirmReceived' || action === 'reportPayment') {
+        const writeData = postData.data || {};
+        const targetUid = writeData.userId || postData.userId || '';
+        const auth = resolveAuthorizedUserId(targetUid, reqIdToken, reqAdminId, reqAdminToken);
+        if (!auth.ok) {
+          result = { success: false, message: auth.message, authExpired: Boolean(auth.authExpired) };
+        } else {
+          writeData.userId = auth.userId;
+          if (action === 'createOrder') {
+            result = handleCreateOrder(writeData);
+          } else if (action === 'registerCustomer') {
+            result = handleRegisterCustomer(writeData);
+          } else if (action === 'checkoutOrders') {
+            result = handleCheckoutOrders(writeData);
+          } else if (action === 'confirmReceived') {
+            result = handleConfirmReceived(writeData);
+          } else if (action === 'reportPayment') {
+            result = handleReportPayment(writeData);
+          }
+        }
       } else if (action === 'updateParcelStatus') {
         result = handleUpdateParcelStatus(postData.data || postData);
       } else if (action === 'getCheckoutParcels') {
         result = getCheckoutParcels();
       } else if (action === 'getProcurementOrders') {
         result = getProcurementOrders();
-      } else if (action === 'reportPayment') {
-        result = handleReportPayment(postData.data);
       } else if (action === 'addProduct') {
         result = handleAddProduct(postData.data);
       } else if (action === 'updateProduct') {

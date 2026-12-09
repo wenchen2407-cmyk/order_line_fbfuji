@@ -2,6 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net https://access.line.me https://liff.line.me; frame-src 'self' https://liff.line.me https://access.line.me;">
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
     (function() {
@@ -1834,10 +1835,12 @@
       // 2. 寫入 Google 試算表【顧客歸戶】
       if (CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
         try {
-          await fetch(CONFIG.GAS_API_URL, {
+          const idToken = (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
+          const regRes = await fetch(CONFIG.GAS_API_URL, {
             method: 'POST',
             body: JSON.stringify({
               action: 'registerCustomer',
+              idToken: idToken,
               data: {
                 userId: profile.userId,
                 userName: lineName,
@@ -1849,6 +1852,12 @@
               }
             })
           });
+          const regJson = await regRes.json().catch(() => null);
+          if (regJson && regJson.authExpired && typeof liff !== 'undefined') {
+            alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
+            liff.login({ redirectUri: window.location.href });
+            return;
+          }
         } catch (e) {
           console.warn('線上歸戶同步警告:', e);
         }

@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net https://access.line.me https://liff.line.me; frame-src 'self' https://liff.line.me https://access.line.me;">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -667,7 +668,7 @@
               <span style="color: #64748b; font-size: 11px;">請先將小編加為 LINE 好友，再直接於 LINE 聊天室中 Pay (轉帳) 給小編！</span>
             </div>
             <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-              <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" id="pendingLinepayFriendLink"
+              <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" rel="noopener noreferrer" id="pendingLinepayFriendLink"
                 style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #06c755; color: #fff; text-decoration: none; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 12px;">💬
                 點此前往加 LINE 好友</a>
               <button type="button" onclick="togglePendingLinePayQr()"
@@ -766,7 +767,7 @@
             包裹已寄出，依選擇之物流項目約 1~3 天送達指定超商/地址，請留意取件通知簡訊或配送員通知！
           </div>
         </div>
-        <a href="#" target="_blank" class="btn-track-online" id="btnOnlineTrack">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn-track-online" id="btnOnlineTrack">
           🔍 點此前往物流官網查詢即時進度
         </a>
         <button type="button" class="btn-confirm-received" onclick="handleConfirmPackageReceived()">
@@ -1073,7 +1074,7 @@
 
           <!-- 動作按鈕：加好友連結與 QR Code 預覽 -->
           <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-            <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" id="linepayFriendLink"
+            <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" rel="noopener noreferrer" id="linepayFriendLink"
               style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #06c755; color: #fff; text-decoration: none; padding: 9px 10px; border-radius: 8px; font-weight: 700; font-size: 12.5px; box-shadow: 0 2px 6px rgba(6, 199, 85, 0.2);">
               💬 點此前往加 LINE 好友
             </a>
@@ -3042,10 +3043,12 @@
       const targetCheckoutId = checkedOutOrder ? checkedOutOrder.checkoutId : '';
 
       try {
+        const liveIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
         const res = await fetch(CONFIG.GAS_API_URL, {
           method: 'POST',
           body: JSON.stringify({
             action: 'confirmReceived',
+            idToken: liveIdToken,
             data: {
               userId: currentUserId,
               userName: (currentUserName && currentUserName !== '訪客') ? currentUserName : (currentUserProfile && currentUserProfile.userName) || '',
@@ -3054,8 +3057,20 @@
             }
           })
         });
+        const confirmJson = await res.json().catch(() => null);
+        if (confirmJson && confirmJson.authExpired && typeof liff !== 'undefined') {
+          alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        if (confirmJson && !confirmJson.success) {
+          alert('確認收貨失敗：' + (confirmJson.message || '請稍候重試'));
+          return;
+        }
       } catch (e) {
-        console.warn('線上取件確認請求略過，在本地直接模擬移入歷史單:', e);
+        console.warn('線上取件確認請求失敗:', e);
+        alert('網路連線異常，確認收貨未送達伺服器，請稍候重試！');
+        return;
       }
 
       // 本地模擬更新：將本次當期所有商品移入 completedOrders (嚴格保留缺貨屬性與 0 元免付款標記)
@@ -3346,8 +3361,10 @@
       const targetOrderIds = pendingOrders.map(item => item.orderId).filter(Boolean);
 
       const methodInfo = SHIPPING_METHOD_MAP[selectedShipMethod] || { name: selectedShipMethod };
+      const liveCheckoutIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
       const payload = {
         action: 'checkoutOrders',
+        idToken: liveCheckoutIdToken,
         data: {
           userId: currentUserId,
           orderIds: targetOrderIds,
@@ -3369,6 +3386,17 @@
           body: JSON.stringify(payload)
         });
         const json = await res.json();
+        if (json && json.authExpired && typeof liff !== 'undefined') {
+          alert('LINE 連線驗證已逾時，將為您自動重新同步身分後再送出結帳！');
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        if (json && !json.success) {
+          alert('結帳送出失敗：' + (json.message || '請稍候重試'));
+          const btn = document.getElementById('btnConfirmCheckout');
+          if (btn) { btn.disabled = false; btn.textContent = '✓ 確認送出結帳'; }
+          return;
+        }
         if (json.success && json.checkoutId) {
           resultCheckoutId = json.checkoutId;
         }
@@ -3492,8 +3520,10 @@
       btn.disabled = true;
       btn.textContent = '資料傳輸中...';
 
+      const liveReportIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
       const payload = {
         action: 'reportPayment',
+        idToken: liveReportIdToken,
         data: {
           userId: currentUserId,
           userName: (currentUserName && currentUserName !== '訪客') ? currentUserName : (currentUserProfile && currentUserProfile.userName) || '',
@@ -3505,18 +3535,39 @@
         }
       };
 
+      let reportSuccess = false;
+      let reportErrorMsg = '';
       try {
         const res = await fetch(CONFIG.GAS_API_URL, {
           method: 'POST',
           body: JSON.stringify(payload)
         });
         const json = await res.json();
+        if (json && json.authExpired && typeof liff !== 'undefined') {
+          btn.disabled = false;
+          btn.textContent = '✓ 確認送出';
+          alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        if (json && json.success) {
+          reportSuccess = true;
+        } else {
+          reportErrorMsg = (json && json.message) ? json.message : '伺服器未確認寫入';
+        }
       } catch (e) {
-        console.warn('線上匯款回報傳輸略過，本地直接模擬完成:', e);
+        console.warn('線上匯款回報失敗:', e);
+        reportErrorMsg = '網路連線異常，資料尚未送達伺服器';
       }
 
       btn.disabled = false;
       btn.textContent = '✓ 確認送出';
+
+      if (!reportSuccess) {
+        alert(`⚠️ 匯款回報送出失敗：${reportErrorMsg}\n\n請檢查網路連線或稍候重試！`);
+        return;
+      }
+
       closeReportPaymentModal();
 
       alert(`🎉 匯款/付款資料送出成功！\n\n轉入到：${payMethod}\n轉帳時間：${payTime}\n後五碼：${lastFive}\n備註：${note || "無"}\n\n狀態：【對帳待出貨】\n待小幫手核對入帳後將盡快為您安排出貨！`);

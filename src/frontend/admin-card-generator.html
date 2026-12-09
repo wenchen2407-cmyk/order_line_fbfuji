@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net https://access.line.me https://liff.line.me; frame-src 'self' https://liff.line.me https://access.line.me;">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +16,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;600;700;800&display=swap"
     rel="stylesheet">
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
   <style>
     :root {
@@ -2564,7 +2565,7 @@
           style="font-size: 12px; font-weight: 700; padding: 5px 14px; background: #ffffff; border: 1px solid var(--border); border-radius: 20px; display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
           <span style="color:#64748b;">⏳ 正在驗證賣家管理員身分...</span>
         </div>
-        <a href="index.html?view=store&v=20261118_v1" target="_blank"
+        <a href="index.html?view=store&v=20261118_v1" target="_blank" rel="noopener noreferrer"
           style="font-size: 12px; font-weight: 700; padding: 5px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; color: #334155; text-decoration: none; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
           <span>🛍️ 預覽買家賣場</span>
         </a>
@@ -11385,19 +11386,6 @@
             },
             {
               orderId: 'OD261004005428394',
-              productId: 'K2610040003',
-              productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-              spec: '義式濃縮',
-              quantity: 1,
-              unitPrice: 170,
-              subtotal: 170,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1UV0SGPHkJNvt81HUecf_y1Vl39XnCvqI',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261004014644600',
-              productId: 'K2610040004',
-              productName: '韓國🇰🇷 足球員孫興慜 Antiphlamine S按摩滾輪乳液 100ml',
               spec: '單一規格',
               quantity: 4,
               unitPrice: 185,
@@ -11601,9 +11589,9 @@
         const btnId = `procureBtn_${idx}`;
         const buyerRows = g.buyers.map(b => `
           <tr>
-            <td style="font-family: monospace; font-weight: 600; font-size: 12px;">${b.orderId}</td>
-            <td><strong>${b.name}</strong> <span style="color:#64748b; font-size:11.5px;">(${b.phone})</span></td>
-            <td style="text-align: center;"><span style="color:#2563eb; font-weight:700;">x ${b.qty}</span></td>
+            <td style="font-family: monospace; font-weight: 600; font-size: 12px;">${escapeHtml(b.orderId)}</td>
+            <td><strong>${escapeHtml(b.name)}</strong> <span style="color:#64748b; font-size:11.5px;">(${escapeHtml(b.phone)})</span></td>
+            <td style="text-align: center;"><span style="color:#2563eb; font-weight:700;">x ${Number(b.qty) || 0}</span></td>
             <td style="text-align: center;"><span style="font-size:11px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700;">下單順位有效</span></td>
           </tr>
         `).join('');
@@ -12594,6 +12582,8 @@
             method: 'POST',
             body: JSON.stringify({
               action: 'confirmReceived',
+              adminUserId: adminId,
+              adminToken: currentAdminToken,
               userId: userId,
               data: {
                 userId: userId,

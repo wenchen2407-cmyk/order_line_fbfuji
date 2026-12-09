@@ -116,6 +116,8 @@ async function runGasApiChecks() {
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
         action: 'registerCustomer',
+        adminUserId: ADMIN_UID,
+        adminToken: ADMIN_KEY,
         data: {
           userId: testUid,
           userName: '自動化測試員',

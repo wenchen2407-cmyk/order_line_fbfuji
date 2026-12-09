@@ -137,6 +137,8 @@ async function run() {
     console.log(`  2. 模擬測試買家 [${testUid}] 搶購現貨商品...`);
     const orderPayload = {
       action: 'createOrder',
+      adminUserId: ADMIN_UID,
+      adminToken: ADMIN_KEY,
       data: {
         productId: spotProduct.id,
         spec: (spotProduct.specs && spotProduct.specs[0] && (spotProduct.specs[0].name || spotProduct.specs[0])) || '單一規格',
@@ -181,6 +183,8 @@ async function run() {
     console.log(`  4. 模擬買家進行【⚡ 現貨結帳】通道放行檢驗...`);
     const checkoutPayload = {
       action: 'checkoutOrders',
+      adminUserId: ADMIN_UID,
+      adminToken: ADMIN_KEY,
       data: {
         userId: testUid,
         orderIds: [myTestOrder.orderId],
