@@ -21,16 +21,33 @@
     VIEWS: '瀏覽統計'
   };
 
-  // 指定的商品圖片 Google Drive 資料夾 ID
-  const DRIVE_FOLDER_ID = '1dqoqS4VJK7Fn56-L-mM5Afwyb6dvTQMB';
+  // 🔐 內部資料夾 ID、管理者信箱與白名單改由 ScriptProperties 或【系統設定】讀取，不在公開原始碼中硬編碼
+  function getScriptOrSheetConfig(key) {
+    const k = String(key || '').trim();
+    if (!k) return '';
+    try {
+      const propVal = PropertiesService.getScriptProperties().getProperty(k);
+      if (propVal && String(propVal).trim()) return String(propVal).trim();
+    } catch (e) { }
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (settSheet) {
+        const data = settSheet.getDataRange().getValues();
+        for (let r = 1; r < data.length; r++) {
+          if (String(data[r][0] || '').trim() === k) {
+            const val = String(data[r][1] || '').trim();
+            if (val) return val;
+          }
+        }
+      }
+    } catch (e) { }
+    return '';
+  }
 
-  // 📧 管理者接收【網址觸擊 / 訪客進站】即時通報的 Email 信箱
-  const ADMIN_ALERT_EMAIL = 'wen.chen2407@gmail.com';
-
-  // 🛡️ 管理者 LINE User ID 白名單（最高權限白名單：可查看進貨成本、毛利計算機與顧客通知）
-  const DEFAULT_ADMIN_LINE_UIDS = [
-    'Uee7765ed3c1819cb94fd404cfab8553b' // 賣家主要管理員
-  ];
+  const DRIVE_FOLDER_ID = '';
+  const ADMIN_ALERT_EMAIL = '';
+  const DEFAULT_ADMIN_LINE_UIDS = [];
 
   // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
   //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
@@ -98,6 +115,14 @@
 
     let isUidWhitelisted = DEFAULT_ADMIN_LINE_UIDS.includes(uid);
     let expectedToken = '';
+
+    try {
+      const propUids = PropertiesService.getScriptProperties().getProperty('ADMIN_LINE_UIDS');
+      if (propUids) {
+        const pList = String(propUids).split(/[,\n;|\s]+/).map(s => s.trim()).filter(Boolean);
+        if (pList.includes(uid)) isUidWhitelisted = true;
+      }
+    } catch (e) { }
 
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();

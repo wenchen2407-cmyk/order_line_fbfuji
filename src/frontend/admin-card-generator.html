@@ -6507,7 +6507,7 @@
     }
 
     function copyCustomerRawText(userId, name, successCount, outCount, totalAmount) {
-      const targetUrl = `https://liff.line.me/${CONFIG.LIFF_ID}?action=orders&uid=${encodeURIComponent(userId)}`;
+      const targetUrl = `https://liff.line.me/${CONFIG.LIFF_ID}?action=orders`;
       const outText = outCount > 0 ? `\n      ❌ 缺貨斷貨：${outCount} 件` : '';
       const freeTip = totalAmount >= 3000 ? ' (已達滿額免運 ✨)' : ' (滿 $3,000 即享超商免運)';
       const text = `【🌸 W.W. 連線代購 • 採購結果通知】\n\n${name} 您好：\n您登記的連線商品明細已整理好囉！\n\n📦 採購結果：\n      ✅ 採購完成：${successCount} 件${outText}\n💰 商品總額：NT$ ${totalAmount.toLocaleString()}${freeTip}\n\n👉 點此確認明細與完成結帳作業：\n${targetUrl}\n\n小幫手打包中，完成後會以最快速度為您寄出，謝謝您！❤️`;
@@ -6553,7 +6553,7 @@
         return;
       }
 
-      const targetUrl = `https://liff.line.me/${CONFIG.LIFF_ID}?action=orders&uid=${encodeURIComponent(userId)}`;
+      const targetUrl = `https://liff.line.me/${CONFIG.LIFF_ID}?action=orders`;
 
       const statContents = [
         {

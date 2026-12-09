@@ -247,7 +247,7 @@
       ['SHIP_FEE_BLACKCAT', '100', '黑貓宅配到府 (需先匯款) 運費 (NT$)'],
       ['STORE_NAME', 'W.W.連線代購', '商店名稱'],
       ['COD_MART_NOTICE', '整理完畢後，賣家將於群組或私訊發送專屬賣貨便/好賣+賣場連結供您下單出貨！', '賣貨便/好賣+ 提示說明'],
-      ['ADMIN_LINE_UIDS', 'Uee7765ed3c1819cb94fd404cfab8553b', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔)'],
+      ['ADMIN_LINE_UIDS', '', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔，請於試算表自行填入)'],
       ['ADMIN_API_KEY', '', '管理後台安全通行碼 (PIN 碼)，必須自訂 8 碼以上隨機字串；留空時所有管理操作一律拒絕'],
       ['TELEGRAM_BOT_TOKEN', '', 'Telegram 機器人 Token (由 @BotFather 取得，留空則不推播)'],
       ['TELEGRAM_CHAT_ID', '', 'Telegram 接收通報的 Chat ID (個人 ID 或群組 ID)'],
@@ -330,7 +330,9 @@
 
     // 3. 確保 Google Drive 商品圖片庫資料夾權限為「知道連結者皆可檢視」，子檔案自動繼承免逐檔授權
     try {
-      const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
+      if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
+      const folder = DriveApp.getFolderById(folderId);
       folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (e) {
       Logger.log('Drive folder setSharing 提示：' + e.message);

@@ -168,7 +168,8 @@
       }
       return jsonResponse(result);
     } catch (err) {
-      return jsonResponse({ success: false, message: err.toString(), error: err.toString() });
+      console.error('GAS Router 執行異常:', err);
+      return jsonResponse({ success: false, message: '系統處理異常，請稍候重試' });
     }
   }
 
@@ -322,6 +323,7 @@
       }
       return jsonResponse(result);
     } catch (err) {
-      return jsonResponse({ success: false, message: err.toString(), error: err.toString() });
+      console.error('GAS Router 執行異常:', err);
+      return jsonResponse({ success: false, message: '系統處理異常，請稍候重試' });
     }
   }

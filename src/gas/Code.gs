@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/12/9 上午1:31:57 (Asia/Taipei)
+ * 打包時間：2026/12/9 下午3:13:51 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -36,16 +36,33 @@
     VIEWS: '瀏覽統計'
   };
 
-  // 指定的商品圖片 Google Drive 資料夾 ID
-  const DRIVE_FOLDER_ID = '1dqoqS4VJK7Fn56-L-mM5Afwyb6dvTQMB';
+  // 🔐 內部資料夾 ID、管理者信箱與白名單改由 ScriptProperties 或【系統設定】讀取，不在公開原始碼中硬編碼
+  function getScriptOrSheetConfig(key) {
+    const k = String(key || '').trim();
+    if (!k) return '';
+    try {
+      const propVal = PropertiesService.getScriptProperties().getProperty(k);
+      if (propVal && String(propVal).trim()) return String(propVal).trim();
+    } catch (e) { }
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+      if (settSheet) {
+        const data = settSheet.getDataRange().getValues();
+        for (let r = 1; r < data.length; r++) {
+          if (String(data[r][0] || '').trim() === k) {
+            const val = String(data[r][1] || '').trim();
+            if (val) return val;
+          }
+        }
+      }
+    } catch (e) { }
+    return '';
+  }
 
-  // 📧 管理者接收【網址觸擊 / 訪客進站】即時通報的 Email 信箱
-  const ADMIN_ALERT_EMAIL = 'wen.chen2407@gmail.com';
-
-  // 🛡️ 管理者 LINE User ID 白名單（最高權限白名單：可查看進貨成本、毛利計算機與顧客通知）
-  const DEFAULT_ADMIN_LINE_UIDS = [
-    'Uee7765ed3c1819cb94fd404cfab8553b' // 賣家主要管理員
-  ];
+  const DRIVE_FOLDER_ID = '';
+  const ADMIN_ALERT_EMAIL = '';
+  const DEFAULT_ADMIN_LINE_UIDS = [];
 
   // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
   //    未設定、或仍為已公開之舊預設值 / 長度不足時，所有管理操作一律拒絕（Fail-Closed）。
@@ -113,6 +130,14 @@
 
     let isUidWhitelisted = DEFAULT_ADMIN_LINE_UIDS.includes(uid);
     let expectedToken = '';
+
+    try {
+      const propUids = PropertiesService.getScriptProperties().getProperty('ADMIN_LINE_UIDS');
+      if (propUids) {
+        const pList = String(propUids).split(/[,\n;|\s]+/).map(s => s.trim()).filter(Boolean);
+        if (pList.includes(uid)) isUidWhitelisted = true;
+      }
+    } catch (e) { }
 
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -343,7 +368,8 @@
       }
       return jsonResponse(result);
     } catch (err) {
-      return jsonResponse({ success: false, message: err.toString(), error: err.toString() });
+      console.error('GAS Router 執行異常:', err);
+      return jsonResponse({ success: false, message: '系統處理異常，請稍候重試' });
     }
   }
 
@@ -497,7 +523,8 @@
       }
       return jsonResponse(result);
     } catch (err) {
-      return jsonResponse({ success: false, message: err.toString(), error: err.toString() });
+      console.error('GAS Router 執行異常:', err);
+      return jsonResponse({ success: false, message: '系統處理異常，請稍候重試' });
     }
   }
 /* ==================== 模組結束：01_Router.gs ==================== */
@@ -1408,13 +1435,75 @@
 /**
   * 處理附件圖片上傳至 Google Drive (極速優化版：利用資料夾繼承權限，省去逐檔遠端授權延遲)
   */
+  function detectVerifiedImageFormat(bytes, declaredMime) {
+    if (!bytes || bytes.length < 12) return null;
+    const b = bytes.map(x => (x < 0 ? x + 256 : x));
+    const mime = String(declaredMime || '').toLowerCase().split(';')[0].trim();
+    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedMimes.includes(mime)) return null;
+
+    // JPEG: FF D8 FF
+    if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) {
+      if (mime === 'image/jpeg' || mime === 'image/jpg') return { ext: 'jpg', mime: 'image/jpeg' };
+    }
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 &&
+        b[4] === 0x0D && b[5] === 0x0A && b[6] === 0x1A && b[7] === 0x0A) {
+      if (mime === 'image/png') return { ext: 'png', mime: 'image/png' };
+    }
+    // GIF: GIF8
+    if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) {
+      if (mime === 'image/gif') return { ext: 'gif', mime: 'image/gif' };
+    }
+    // WEBP: RIFF....WEBP
+    if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+      if (mime === 'image/webp') return { ext: 'webp', mime: 'image/webp' };
+    }
+    return null;
+  }
+
   function handleUploadImages(data) {
+    const MAX_UPLOAD_COUNT = 10;
+    const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
     const lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
+      const files = (data && Array.isArray(data.files)) ? data.files : [];
+      if (files.length === 0) {
+        return { success: false, message: '未收到任何圖片檔案' };
+      }
+      if (files.length > MAX_UPLOAD_COUNT) {
+        return { success: false, message: '單次最多僅允許上傳 ' + MAX_UPLOAD_COUNT + ' 張圖片' };
+      }
+
+      // 預先驗證所有檔案的 MIME 白名單、大小上限與實際檔頭 (Magic Bytes)，防止偽造非圖片內容
+      const validatedFiles = [];
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i] || {};
+        let base64String = String(f.base64 || '');
+        if (base64String.indexOf(',') > -1) {
+          base64String = base64String.split(',')[1];
+        }
+        if (!base64String) {
+          return { success: false, message: '第 ' + (i + 1) + ' 個檔案內容為空' };
+        }
+        const decoded = Utilities.base64Decode(base64String);
+        if (decoded.length > MAX_FILE_BYTES) {
+          return { success: false, message: '單張圖片大小不得超過 5 MB' };
+        }
+        const fmt = detectVerifiedImageFormat(decoded, f.type);
+        if (!fmt) {
+          return { success: false, message: '檔案格式驗證失敗：僅允許真實的 JPG / PNG / WEBP / GIF 圖片' };
+        }
+        validatedFiles.push({ decoded: decoded, fmt: fmt });
+      }
+
       let folder;
+      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
       try {
-        folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+        if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
+        folder = DriveApp.getFolderById(folderId);
       } catch (e) {
         const folderName = 'LINE代購_商品圖片庫';
         const folders = DriveApp.getFoldersByName(folderName);
@@ -1423,19 +1512,10 @@
       }
 
       const uploadedUrls = [];
-      const files = data.files || [];
-
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        let base64String = f.base64 || '';
-        if (base64String.indexOf(',') > -1) {
-          base64String = base64String.split(',')[1];
-        }
-        const decoded = Utilities.base64Decode(base64String);
-        const contentType = f.type || 'image/jpeg';
-        const fileName = 'prod_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmmss') + '_' + Math.floor(Math.random() * 10000) + '_' + (i + 1) + '.jpg';
-
-        const blob = Utilities.newBlob(decoded, contentType, fileName);
+      for (let i = 0; i < validatedFiles.length; i++) {
+        const item = validatedFiles[i];
+        const safeFileName = 'prod_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmmss') + '_' + Math.floor(Math.random() * 10000) + '_' + (i + 1) + '.' + item.fmt.ext;
+        const blob = Utilities.newBlob(item.decoded, item.fmt.mime, safeFileName);
         const file = folder.createFile(blob);
         const directUrl = 'https://lh3.googleusercontent.com/d/' + file.getId();
         uploadedUrls.push(directUrl);
@@ -1443,7 +1523,8 @@
 
       return { success: true, urls: uploadedUrls };
     } catch (err) {
-      return { success: false, message: '圖片上傳至 Google Drive 失敗：' + err.toString() };
+      console.error('handleUploadImages 異常:', err);
+      return { success: false, message: '圖片上傳失敗，請稍候重試' };
     } finally {
       lock.releaseLock();
     }
@@ -1454,7 +1535,9 @@
   */
   function testDrivePermission() {
     try {
-      const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
+      if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
+      const folder = DriveApp.getFolderById(folderId);
       Logger.log('✅ 成功連接指定之 Google Drive 資料夾：' + folder.getName());
       return 'OK: ' + folder.getName();
     } catch (e) {
@@ -1844,7 +1927,11 @@
         }
       }
 
-      const buyQty = Number(orderData.quantity) || 1;
+      const rawQty = Number(orderData.quantity);
+      if (!Number.isFinite(rawQty) || !Number.isInteger(rawQty) || rawQty < 1 || rawQty > 99) {
+        return { success: false, message: '⚠️ 訂購數量必須為 1～99 之間的正整數' };
+      }
+      const buyQty = rawQty;
 
       // 檢查規格庫存與總庫存
       if (targetSpecObj && typeof targetSpecObj === 'object') {
@@ -2115,22 +2202,54 @@
     const userId = checkoutData.userId;
     if (!userId) return { success: false, message: '缺少買家 ID' };
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
-    const custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMERS);
-    if (!orderSheet) return { success: false, message: '訂單表不存在' };
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(10000);
+    } catch (e) {
+      return { success: false, message: '結帳系統忙碌中，請稍候重試！' };
+    }
 
-    const rows = orderSheet.getDataRange().getValues();
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
+      const custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMERS);
+      if (!orderSheet) return { success: false, message: '訂單表不存在' };
 
-    // 生成本次合併結帳專屬結帳編號 (CO = Checkout Order)
-    const now = new Date();
-    const timeStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyMMddHHmmss');
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
-    const checkoutId = 'CO' + timeStr + randomSuffix;
+      const rows = orderSheet.getDataRange().getValues();
 
-    const targetIds = (Array.isArray(checkoutData.orderIds) && checkoutData.orderIds.length > 0)
-      ? checkoutData.orderIds.map(String)
-      : null;
+      // 生成本次合併結帳專屬結帳編號 (CO = Checkout Order)
+      const now = new Date();
+      const timeStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyMMddHHmmss');
+      const randomSuffix = Math.floor(100 + Math.random() * 900);
+      const checkoutId = 'CO' + timeStr + randomSuffix;
+
+      const targetIds = (Array.isArray(checkoutData.orderIds) && checkoutData.orderIds.length > 0)
+        ? checkoutData.orderIds.map(String)
+        : null;
+
+      // 🛡️ 冪等性檢查：若指定之 orderIds 全數已綁定同一張結帳單號 (網路重送或連點)，直接回傳既有結帳單號不重複寫入
+      if (targetIds && targetIds.length > 0) {
+        const matchedCheckoutIds = new Set();
+        let matchedRowCount = 0;
+        for (let r = 1; r < rows.length; r++) {
+          if (rows[r][2] !== userId) continue;
+          const oid = String(rows[r][0] || '').trim();
+          if (targetIds.includes(oid)) {
+            matchedRowCount++;
+            const existingCo = String(rows[r][21] || '').trim();
+            if (existingCo) matchedCheckoutIds.add(existingCo);
+          }
+        }
+        if (matchedRowCount === targetIds.length && matchedCheckoutIds.size === 1) {
+          const existingId = Array.from(matchedCheckoutIds)[0];
+          return {
+            success: true,
+            idempotent: true,
+            message: '此批訂單已完成結帳，為您直接導向結帳結果！',
+            checkoutId: existingId
+          };
+        }
+      }
 
     const batchIndices = [];       // 當期結算整批商品列號 (全部綁定同一 checkoutId)
     const successfulIndices = [];  // 當中採購成功需計費之列號
@@ -2385,6 +2504,9 @@
       shippingMethod: method,
       shippingMethodName: checkoutData.shippingMethodName
     };
+    } finally {
+      lock.releaseLock();
+    }
   }
 
 /**
@@ -4516,7 +4638,7 @@ function testTelegramInEditor() {
       ['SHIP_FEE_BLACKCAT', '100', '黑貓宅配到府 (需先匯款) 運費 (NT$)'],
       ['STORE_NAME', 'W.W.連線代購', '商店名稱'],
       ['COD_MART_NOTICE', '整理完畢後，賣家將於群組或私訊發送專屬賣貨便/好賣+賣場連結供您下單出貨！', '賣貨便/好賣+ 提示說明'],
-      ['ADMIN_LINE_UIDS', 'Uee7765ed3c1819cb94fd404cfab8553b', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔)'],
+      ['ADMIN_LINE_UIDS', '', '管理者 LINE User ID 白名單 (多筆以逗號或換行分隔，請於試算表自行填入)'],
       ['ADMIN_API_KEY', '', '管理後台安全通行碼 (PIN 碼)，必須自訂 8 碼以上隨機字串；留空時所有管理操作一律拒絕'],
       ['TELEGRAM_BOT_TOKEN', '', 'Telegram 機器人 Token (由 @BotFather 取得，留空則不推播)'],
       ['TELEGRAM_CHAT_ID', '', 'Telegram 接收通報的 Chat ID (個人 ID 或群組 ID)'],
@@ -4599,7 +4721,9 @@ function testTelegramInEditor() {
 
     // 3. 確保 Google Drive 商品圖片庫資料夾權限為「知道連結者皆可檢視」，子檔案自動繼承免逐檔授權
     try {
-      const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+      const folderId = getScriptOrSheetConfig('DRIVE_FOLDER_ID');
+      if (!folderId) throw new Error('NO_CONFIG_FOLDER_ID');
+      const folder = DriveApp.getFolderById(folderId);
       folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (e) {
       Logger.log('Drive folder setSharing 提示：' + e.message);

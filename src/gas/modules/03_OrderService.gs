@@ -124,7 +124,11 @@
         }
       }
 
-      const buyQty = Number(orderData.quantity) || 1;
+      const rawQty = Number(orderData.quantity);
+      if (!Number.isFinite(rawQty) || !Number.isInteger(rawQty) || rawQty < 1 || rawQty > 99) {
+        return { success: false, message: '⚠️ 訂購數量必須為 1～99 之間的正整數' };
+      }
+      const buyQty = rawQty;
 
       // 檢查規格庫存與總庫存
       if (targetSpecObj && typeof targetSpecObj === 'object') {
@@ -395,22 +399,54 @@
     const userId = checkoutData.userId;
     if (!userId) return { success: false, message: '缺少買家 ID' };
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
-    const custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMERS);
-    if (!orderSheet) return { success: false, message: '訂單表不存在' };
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(10000);
+    } catch (e) {
+      return { success: false, message: '結帳系統忙碌中，請稍候重試！' };
+    }
 
-    const rows = orderSheet.getDataRange().getValues();
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
+      const custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMERS);
+      if (!orderSheet) return { success: false, message: '訂單表不存在' };
 
-    // 生成本次合併結帳專屬結帳編號 (CO = Checkout Order)
-    const now = new Date();
-    const timeStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyMMddHHmmss');
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
-    const checkoutId = 'CO' + timeStr + randomSuffix;
+      const rows = orderSheet.getDataRange().getValues();
 
-    const targetIds = (Array.isArray(checkoutData.orderIds) && checkoutData.orderIds.length > 0)
-      ? checkoutData.orderIds.map(String)
-      : null;
+      // 生成本次合併結帳專屬結帳編號 (CO = Checkout Order)
+      const now = new Date();
+      const timeStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyMMddHHmmss');
+      const randomSuffix = Math.floor(100 + Math.random() * 900);
+      const checkoutId = 'CO' + timeStr + randomSuffix;
+
+      const targetIds = (Array.isArray(checkoutData.orderIds) && checkoutData.orderIds.length > 0)
+        ? checkoutData.orderIds.map(String)
+        : null;
+
+      // 🛡️ 冪等性檢查：若指定之 orderIds 全數已綁定同一張結帳單號 (網路重送或連點)，直接回傳既有結帳單號不重複寫入
+      if (targetIds && targetIds.length > 0) {
+        const matchedCheckoutIds = new Set();
+        let matchedRowCount = 0;
+        for (let r = 1; r < rows.length; r++) {
+          if (rows[r][2] !== userId) continue;
+          const oid = String(rows[r][0] || '').trim();
+          if (targetIds.includes(oid)) {
+            matchedRowCount++;
+            const existingCo = String(rows[r][21] || '').trim();
+            if (existingCo) matchedCheckoutIds.add(existingCo);
+          }
+        }
+        if (matchedRowCount === targetIds.length && matchedCheckoutIds.size === 1) {
+          const existingId = Array.from(matchedCheckoutIds)[0];
+          return {
+            success: true,
+            idempotent: true,
+            message: '此批訂單已完成結帳，為您直接導向結帳結果！',
+            checkoutId: existingId
+          };
+        }
+      }
 
     const batchIndices = [];       // 當期結算整批商品列號 (全部綁定同一 checkoutId)
     const successfulIndices = [];  // 當中採購成功需計費之列號
@@ -665,6 +701,9 @@
       shippingMethod: method,
       shippingMethodName: checkoutData.shippingMethodName
     };
+    } finally {
+      lock.releaseLock();
+    }
   }
 
 /**
