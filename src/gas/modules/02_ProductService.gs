@@ -1018,12 +1018,39 @@
       const folder = folderRes.folder;
 
       const uploadedUrls = [];
+      const createdFileIds = [];
       for (let i = 0; i < validatedFiles.length; i++) {
         const item = validatedFiles[i];
         const safeFileName = 'prod_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd_HHmmss') + '_' + Math.floor(Math.random() * 10000) + '_' + (i + 1) + '.' + item.fmt.ext;
         const blob = Utilities.newBlob(item.decoded, item.fmt.mime, safeFileName);
         const file = folder.createFile(blob);
-        const directUrl = 'https://lh3.googleusercontent.com/d/' + file.getId();
+        const fileId = file.getId();
+        createdFileIds.push(fileId);
+        let actualAccess = null;
+        let actualPermission = null;
+        try {
+          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          actualAccess = file.getSharingAccess();
+          actualPermission = file.getSharingPermission();
+          if (actualAccess !== DriveApp.Access.ANYONE_WITH_LINK || actualPermission !== DriveApp.Permission.VIEW) {
+            throw new Error('ACL_READBACK_MISMATCH');
+          }
+          console.log(
+            '單張圖片公開檢視權限驗證成功 | fileId=' + fileId +
+            ' | access=' + String(actualAccess) +
+            ' | permission=' + String(actualPermission)
+          );
+        } catch (shareErr) {
+          console.error(
+            '單張圖片公開檢視權限設定失敗 | failedFileId=' + fileId +
+            ' | createdFileIds=' + JSON.stringify(createdFileIds) +
+            ' | access=' + String(actualAccess) +
+            ' | permission=' + String(actualPermission) +
+            ' | error=' + (shareErr && shareErr.message ? shareErr.message : String(shareErr))
+          );
+          return { success: false, message: '圖片公開檢視權限設定失敗，請聯絡管理員' };
+        }
+        const directUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
         uploadedUrls.push(directUrl);
       }
 
