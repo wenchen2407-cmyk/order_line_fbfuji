@@ -5,6 +5,38 @@
 
 ---
 
+## [v2.5.4] - 2026-12-13
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @65** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 安全強化、Drive 環境隔離與圖片單檔 ACL 讀回驗證 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @58** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 單張 PNG 上傳、ACL 讀回與匿名 GET 驗收通過 |
+| **核心修復清單** | Git Commits | **`432ced1` / `92dc868` / `a79bc57`** | 訂單/圖片安全、Drive 隔離、單檔 ACL 讀回驗證 |
+
+---
+
+### 🔐 安全強化與修正 (Security Fixed & Drive ACL Safeguards)
+- **訂單與圖片上傳核心安全強化（`432ced1`）**：
+  - 補齊訂單數量合法性驗證、`checkoutOrders` `LockService` 併發鎖與冪等保護。
+  - 補齊圖片上傳 Magic Bytes 檢驗、檔案大小與張數限制，並收斂管理員設定與錯誤訊息回傳。
+- **Drive 測試／正式環境嚴格隔離（`92dc868`）**：
+  - 建立 Script ID 環境白名單、`APP_ENV` 一致性驗證與 `resolveUploadDriveFolder()` Fail-Closed 機制，徹底阻斷測試分支誤寫入或搜尋正式圖片資料夾。
+- **單張圖片公開檢視權限與 ACL 讀回驗證（`a79bc57`）**：
+  - [02_ProductService.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/02_ProductService.gs) `handleUploadImages()` 於 `folder.createFile(blob)` 後僅對單張圖片設定 `file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW)`，並立即讀回 `getSharingAccess()` 與 `getSharingPermission()`，任一不符即 Fail-Closed 中止且不回傳部分 URL；父資料夾維持受限制。
+- **正式環境既有商品圖片單檔權限修復完成**：
+  - 在正式父資料夾「商品圖」（`1dqoqS4VJK7Fn56-L-mM5Afwyb6dvTQMB`）維持 `user/owner` 受限制的前提下，完成全量歷史商品圖片單檔權限修復與匿名 HTTP GET 驗收：**現存 781 / 782 張 100% 恢復匿名讀取**（僅 `J2610050011` 之 `1Gi6AKGgP3o475VFMauPS_JbnjtPAVRZ7` 為 Drive 端 `HTTP 404` 缺檔，已記錄於待辦維護）。
+  - 一次性批次修復模組已依方案 A 移出正式版控，確保不將正式資料夾 ID 與 781 筆圖片 ID 寫入公開原始碼。
+
+### 🛡️ 驗測紀錄 (Safeguards)
+- `node scripts/build-gas.js`：7 個模組、68 個函式、5,908 行代碼，100% 通過 V8 語法檢測。
+- 測試機 `@58` 與正式機 `@65`：單張 PNG 上傳與匿名 HTTP GET 驗收通過。
+- 全量 782 筆既有正式商品圖片匿名 GET 複驗：`781 / 782 PASS`（`1` 筆 Drive `404` 缺檔）。
+- `codex review --uncommitted` 最終複審通過（零 P1 / P2 / P3）。
+- 資料庫實體結構無變更。
+
+---
+
 ## [v2.5.3] - 2026-12-09
 
 ### 📌 部署端點對照表 (Deployment Manifest)
