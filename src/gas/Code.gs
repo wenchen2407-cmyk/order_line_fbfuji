@@ -6,7 +6,7 @@
  * 如需修改功能，請至 src/gas/modules/ 修改對應的子模組，並執行：
  *   node scripts/build-gas.js
  * 
- * 打包時間：2026/12/14 上午12:05:46 (Asia/Taipei)
+ * 打包時間：2026/12/15 上午12:25:03 (Asia/Taipei)
  * 包含模組：00_Config.gs, 01_Router.gs, 02_ProductService.gs, 03_OrderService.gs, 04_CustomerService.gs, 05_TelegramService.gs, 06_SystemAdminService.gs
  * ==============================================================================
  */
@@ -2365,8 +2365,10 @@
     // GAS ScriptProperty 單鍵上限為 9 KB (UTF-8 bytes)；UTF-8 單字元最多 4 bytes，2000 字元 <= 8000 bytes 絕對安全
     const CHUNK_SIZE = 2000;
     const writtenKeys = [];
+    if (!deleteChunkedProp_(props, key)) {
+      throw new Error('Failed to clean up previous chunked property: ' + key);
+    }
     try {
-      deleteChunkedProp_(props, key);
       if (jsonStr.length <= CHUNK_SIZE) {
         props.setProperty(key, jsonStr);
         return;
@@ -2377,7 +2379,7 @@
         props.setProperty(ck, jsonStr.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE));
         writtenKeys.push(ck);
       }
-      props.setProperty(key, JSON.stringify({ __chunked: true, count: count }));
+      props.setProperty(key, JSON.stringify({ __chunked: true, __del: 0, count: count }));
     } catch (e) {
       writtenKeys.forEach(ck => { try { props.deleteProperty(ck); } catch (de) { } });
       try { props.deleteProperty(key); } catch (de) { }
@@ -2388,41 +2390,79 @@
   function readChunkedProp_(props, key) {
     const raw = props.getProperty(key);
     if (!raw) return '';
+    let parsed = null;
     try {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.__chunked === true && Number(parsed.count) > 0) {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      parsed = null;
+    }
+    if (parsed && parsed.__chunked === true) {
+      if (parsed.__del === 1 || parsed.__deleting === true) {
+        deleteChunkedProp_(props, key);
+        return '';
+      }
+      if (Number(parsed.count) > 0) {
         let joined = '';
         for (let c = 0; c < Number(parsed.count); c++) {
           const part = props.getProperty(key + '_c' + c);
-          if (part === null || part === undefined) return '';
+          if (part === null || part === undefined) {
+            const missingErr = new Error('Chunked property missing part: ' + key + '_c' + c);
+            missingErr.isMissingChunk = true;
+            throw missingErr;
+          }
           joined += part;
         }
         return joined;
       }
-    } catch (e) { }
+    }
     return raw;
   }
 
   function deleteChunkedProp_(props, key) {
     try {
+      let chunkCount = 0;
       const raw = props.getProperty(key);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.__chunked === true && Number(parsed.count) > 0) {
-            for (let c = 0; c < Number(parsed.count); c++) {
-              try { props.deleteProperty(key + '_c' + c); } catch (de) { }
-            }
+            chunkCount = Number(parsed.count);
           }
         } catch (e) { }
       }
-      props.deleteProperty(key);
-    } catch (e) { }
+      if (chunkCount > 0) {
+        // 原地覆寫為 __del: 1（與 __del: 0 等長，不增加任何位元組配額），先清分片再刪主鍵
+        props.setProperty(key, JSON.stringify({ __chunked: true, __del: 1, count: chunkCount }));
+        let allChunksDeleted = true;
+        for (let c = 0; c < chunkCount; c++) {
+          try { props.deleteProperty(key + '_c' + c); } catch (de) { allChunksDeleted = false; }
+        }
+        if (!allChunksDeleted) return false;
+        props.deleteProperty(key);
+        return true;
+      } else {
+        props.deleteProperty(key);
+        return true;
+      }
+    } catch (e) {
+      return false;
+    }
   }
 
   function reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, excludeCoTxKey) {
     const coPendingUserKey = 'CO_PENDING_' + userId;
-    const pendingRaw = readChunkedProp_(props, coPendingUserKey);
+    let pendingRaw = '';
+    try {
+      pendingRaw = readChunkedProp_(props, coPendingUserKey);
+    } catch (readErr) {
+      if (readErr && readErr.isMissingChunk) {
+        // 缺少分片屬於永久性快照損壞，不可盲目刪除或要求買家無限重試，回傳明確提示請賣家核對訂單後重置
+        const corruptErr = new Error('偵測到未完整之結帳快照（' + coPendingUserKey + '），請聯繫賣家於試算表確認訂單狀態後再繼續結帳！');
+        corruptErr.isSnapshotCorrupted = true;
+        throw corruptErr;
+      }
+      throw readErr;
+    }
     if (!pendingRaw) return false;
     const pendingTx = JSON.parse(pendingRaw);
     if (excludeCoTxKey && pendingTx && pendingTx.coTxKey === excludeCoTxKey) {
@@ -2432,7 +2472,49 @@
     const pSnap = pendingTx && pendingTx.snap ? pendingTx.snap : null;
     const pOrderIds = pSnap ? Object.keys(pSnap) : (Array.isArray(pendingTx && pendingTx.orderIds) ? pendingTx.orderIds : []);
     const pOutSet = new Set(Array.isArray(pendingTx && pendingTx.outOrderIds) ? pendingTx.outOrderIds : []);
-    const pLastFive = pendingTx && pendingTx.lastFive ? String(pendingTx.lastFive).trim() : '';
+    const allowedLastFives = new Set();
+    if (pendingTx && pendingTx.lastFive) allowedLastFives.add(String(pendingTx.lastFive).trim());
+    const coPendingLast5Key = 'CO_PENDING_L5_' + userId;
+    const coPendingWritePKey = 'CO_PENDING_WFP_' + userId;
+    const coPendingWriteRKey = 'CO_PENDING_WFR_' + userId;
+    let wfWp = false;
+    let wfWr = false;
+    let wfPMap = null;
+    let wfRMap = null;
+    let wfpRaw = '';
+    let wfrRaw = '';
+    try {
+      wfpRaw = readChunkedProp_(props, coPendingWritePKey);
+      wfrRaw = readChunkedProp_(props, coPendingWriteRKey);
+    } catch (wfReadErr) {
+      if (wfReadErr && wfReadErr.isMissingChunk) {
+        const corruptErr = new Error('偵測到未完整之結帳寫入旗標快照（' + coPendingUserKey + '），請聯繫賣家於試算表確認訂單狀態後再繼續結帳！');
+        corruptErr.isSnapshotCorrupted = true;
+        throw corruptErr;
+      }
+      throw wfReadErr;
+    }
+    if (wfpRaw) {
+      const wfpObj = JSON.parse(wfpRaw);
+      if (wfpObj && wfpObj.checkoutId === pCid) {
+        wfWp = Boolean(wfpObj.wp);
+        if (wfpObj.pMap && typeof wfpObj.pMap === 'object') wfPMap = wfpObj.pMap;
+      }
+    }
+    if (wfrRaw) {
+      const wfrObj = JSON.parse(wfrRaw);
+      if (wfrObj && wfrObj.checkoutId === pCid) {
+        wfWr = Boolean(wfrObj.wr);
+        if (wfrObj.rMap && typeof wfrObj.rMap === 'object') wfRMap = wfrObj.rMap;
+      }
+    }
+    const l5Raw = props.getProperty(coPendingLast5Key);
+    if (l5Raw) {
+      const l5Parsed = JSON.parse(l5Raw);
+      if (l5Parsed && !Array.isArray(l5Parsed) && l5Parsed.checkoutId === pCid && Array.isArray(l5Parsed.list)) {
+        l5Parsed.list.forEach(v => { if (v) allowedLastFives.add(String(v).trim()); });
+      }
+    }
     if (!pCid || pOrderIds.length === 0) return false;
 
     const txIndices = [];
@@ -2449,7 +2531,7 @@
           const rShip = String(rows[i][18] || '').trim();
           const rLast5 = String(rows[i][17] || '').replace(/^'/, '').trim();
           const isZeroArch = pOutSet.has(oid) && rShip === '已完成取貨(缺貨免付)';
-          const isCheckoutPayReport = Boolean(pLastFive) && rPay === '已回報待對帳' && rLast5 === pLastFive;
+          const isCheckoutPayReport = rPay === '已回報待對帳' && allowedLastFives.has(rLast5);
           if (rShip.includes('出貨') || rShip.includes('已送達') || (!isZeroArch && rShip.includes('完成取貨')) || rShip.includes('結案') || rPay === '已付款' || (!isCheckoutPayReport && rPay.includes('對帳'))) {
             hasAdvanced = true;
           }
@@ -2461,7 +2543,12 @@
     }
 
     if (!hasUnboundOrIncomplete || hasAdvanced) {
-      deleteChunkedProp_(props, coPendingUserKey);
+      if (!deleteChunkedProp_(props, coPendingUserKey)) {
+        throw new Error('Failed to retire pending checkout snapshot: ' + coPendingUserKey);
+      }
+      try { props.deleteProperty(coPendingLast5Key); } catch (e) { }
+      deleteChunkedProp_(props, coPendingWritePKey);
+      deleteChunkedProp_(props, coPendingWriteRKey);
       if (pendingTx.coTxKey) { try { props.deleteProperty(pendingTx.coTxKey); } catch (e) { } }
       return false;
     }
@@ -2476,7 +2563,12 @@
         const origPhone = s ? s.n : '';
         const origDeliv = s ? s.o : '[待出貨結帳填寫]';
         const origPay = s ? s.q : '未結帳';
-        const origShip = s ? s.s : (pOutSet.has(oid) ? '缺貨斷貨' : '採購成功');
+        const currCid = String(rows[idx][21] || '').trim();
+        const currShip = String(rows[idx][18] || '').trim();
+        const sellerPromotedOut = pOutSet.has(oid) && (!currCid || currCid === pCid) &&
+          !currShip.includes('缺貨') && !currShip.includes('斷貨') && !currShip.includes('取消') &&
+          (currShip.includes('成功') || currShip.includes('採買') || currShip.includes('通知'));
+        const origShip = sellerPromotedOut ? currShip : (s ? s.s : (pOutSet.has(oid) ? '缺貨斷貨' : '採購成功'));
         rows[idx][10] = origFee;
         rows[idx][11] = origTot;
         rows[idx][12] = origName;
@@ -2486,14 +2578,22 @@
         rows[idx][18] = origShip;
         rows[idx][21] = '';
         orderSheet.getRange(idx + 1, 11, 1, 5).setValues([[origFee, origTot, origName, origPhone, origDeliv]]);
-        if (s && Object.prototype.hasOwnProperty.call(s, 'p')) {
-          rows[idx][15] = s.p;
-          orderSheet.getRange(idx + 1, 16).setValue(s.p);
+        const hasWfP = wfWp && wfPMap && Object.prototype.hasOwnProperty.call(wfPMap, oid);
+        const hasWfR = wfWr && wfRMap && Object.prototype.hasOwnProperty.call(wfRMap, oid);
+        const snapHasP = s && Object.prototype.hasOwnProperty.call(s, 'p') && (!Object.prototype.hasOwnProperty.call(s, 'wp') || s.wp === true);
+        const snapHasR = s && Object.prototype.hasOwnProperty.call(s, 'r') && (!Object.prototype.hasOwnProperty.call(s, 'wr') || s.wr === true);
+        const shouldRestoreP = snapHasP || hasWfP;
+        const shouldRestoreR = snapHasR || hasWfR;
+        if (shouldRestoreP) {
+          const restorePVal = snapHasP ? s.p : wfPMap[oid];
+          rows[idx][15] = restorePVal;
+          orderSheet.getRange(idx + 1, 16).setValue(restorePVal);
         }
         orderSheet.getRange(idx + 1, 17).setValue(origPay);
-        if (s && Object.prototype.hasOwnProperty.call(s, 'r')) {
-          rows[idx][17] = s.r;
-          orderSheet.getRange(idx + 1, 18).setValue(s.r);
+        if (shouldRestoreR) {
+          const restoreRVal = snapHasR ? s.r : wfRMap[oid];
+          rows[idx][17] = restoreRVal;
+          orderSheet.getRange(idx + 1, 18).setValue(restoreRVal);
         }
         orderSheet.getRange(idx + 1, 19).setValue(origShip);
         orderSheet.getRange(idx + 1, 22).setValue('');
@@ -2507,7 +2607,12 @@
         }
       });
       SpreadsheetApp.flush();
-      deleteChunkedProp_(props, coPendingUserKey);
+      if (!deleteChunkedProp_(props, coPendingUserKey)) {
+        throw new Error('Failed to retire rolled-back checkout snapshot: ' + coPendingUserKey);
+      }
+      try { props.deleteProperty(coPendingLast5Key); } catch (e) { }
+      deleteChunkedProp_(props, coPendingWritePKey);
+      deleteChunkedProp_(props, coPendingWriteRKey);
       if (pendingTx.coTxKey) { try { props.deleteProperty(pendingTx.coTxKey); } catch (e) { } }
       return true;
     }
@@ -2570,6 +2675,10 @@
         reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, coTxKey);
       } catch (preRecErr) {
         console.warn('結帳前協調未完成交易失敗:', preRecErr);
+        if (preRecErr && preRecErr.isSnapshotCorrupted) {
+          return { success: false, snapshotCorrupted: true, message: preRecErr.message };
+        }
+        return { success: false, message: '系統正在恢復前一筆未完成結帳紀錄，請稍候再試！' };
       }
 
       // 🛡️ 冪等性檢查：若指定之 orderIds 全數已綁定同一張非空結帳單號 (網路重送或連點)，直接回傳既有結帳單號與完整明細不重複寫入
@@ -2647,6 +2756,9 @@
               try { PropertiesService.getScriptProperties().deleteProperty(coTxKey); } catch (e) { }
             }
             deleteChunkedProp_(PropertiesService.getScriptProperties(), coPendingUserKey);
+            try { PropertiesService.getScriptProperties().deleteProperty('CO_PENDING_L5_' + userId); } catch (e) { }
+            deleteChunkedProp_(PropertiesService.getScriptProperties(), 'CO_PENDING_WFP_' + userId);
+            deleteChunkedProp_(PropertiesService.getScriptProperties(), 'CO_PENDING_WFR_' + userId);
             return {
               success: true,
               idempotent: true,
@@ -2698,6 +2810,30 @@
     const pendingRegisterOrders = []; // 尚在連線登記中的商品
     let goodsTotal = 0;
 
+    const allowedRetryLastFives = new Set();
+    const incomingLastFive = String(checkoutData.lastFive || '').trim();
+    if (incomingLastFive) allowedRetryLastFives.add(incomingLastFive);
+    if (resumingPartialTx) {
+      try {
+        const pendRaw = readChunkedProp_(props, coPendingUserKey);
+        let pendCid = checkoutId;
+        if (pendRaw) {
+          const pendObj = JSON.parse(pendRaw);
+          if (pendObj && pendObj.checkoutId) pendCid = String(pendObj.checkoutId).trim();
+          if (pendObj && pendObj.lastFive) allowedRetryLastFives.add(String(pendObj.lastFive).trim());
+        }
+        const l5Raw = props.getProperty('CO_PENDING_L5_' + userId);
+        if (l5Raw) {
+          const l5Parsed = JSON.parse(l5Raw);
+          if (l5Parsed && !Array.isArray(l5Parsed) && l5Parsed.checkoutId === pendCid && Array.isArray(l5Parsed.list)) {
+            l5Parsed.list.forEach(v => { if (v) allowedRetryLastFives.add(String(v).trim()); });
+          }
+        }
+      } catch (e) {
+        return { success: false, message: '系統暫時無法讀取結帳付款紀錄，請稍候重試！' };
+      }
+    }
+
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i];
       if (row[2] !== userId) continue;
@@ -2711,9 +2847,11 @@
       const isOut = shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消') || payStatus.includes('免付款');
       if (isResumingRow) {
         const isZeroValueArchiveRow = isOut && shipStatus === '已完成取貨(缺貨免付)';
-        const reqLastFive = String(checkoutData.lastFive || '').trim();
         const rowLastFive = String(row[17] || '').replace(/^'/, '').trim();
-        const isResumableCheckoutPay = Boolean(reqLastFive) && payStatus === '已回報待對帳' && rowLastFive === reqLastFive;
+        const isResumableCheckoutPay = payStatus === '已回報待對帳' && allowedRetryLastFives.has(rowLastFive);
+        if (isResumableCheckoutPay && !incomingLastFive) {
+          return { success: false, message: '前一筆未完成結帳已包含匯款後五碼，請重新整理頁面確認後再試！' };
+        }
         const hasAdvancedFulfillment = shipStatus.includes('出貨') || shipStatus.includes('已送達') ||
           (!isZeroValueArchiveRow && shipStatus.includes('完成取貨')) || shipStatus.includes('結案') ||
           payStatus === '已付款' || (!isResumableCheckoutPay && payStatus.includes('對帳'));
@@ -2886,7 +3024,148 @@
         coTxKey = 'co_tx_' + Utilities.base64EncodeWebSafe(txDigest).slice(0, 56);
       } catch (digestErr) { }
     }
-    const hasExistingPendingSnap = resumingPartialTx && Boolean(readChunkedProp_(props, coPendingUserKey));
+    const coPendingLast5Key = 'CO_PENDING_L5_' + userId;
+    const coPendingWritePKey = 'CO_PENDING_WFP_' + userId;
+    const coPendingWriteRKey = 'CO_PENDING_WFR_' + userId;
+    let hasExistingPendingSnap = false;
+    if (coTxKey) {
+      let existingPendingRaw = '';
+      try {
+        existingPendingRaw = readChunkedProp_(props, coPendingUserKey);
+      } catch (snapReadErr) {
+        return { success: false, message: '系統暫時無法讀取結帳交易紀錄，請稍候重試！' };
+      }
+      if (existingPendingRaw) {
+        try {
+          const existingPendingObj = JSON.parse(existingPendingRaw);
+          if (existingPendingObj && existingPendingObj.coTxKey === coTxKey && existingPendingObj.checkoutId) {
+            const existingSnap = existingPendingObj.snap && typeof existingPendingObj.snap === 'object' ? existingPendingObj.snap : {};
+            const targetCidStr = String(existingPendingObj.checkoutId).trim();
+            let prevWfpObj = null;
+            let prevWfrObj = null;
+            try {
+              const prevWfpRaw = readChunkedProp_(props, coPendingWritePKey);
+              if (prevWfpRaw) prevWfpObj = JSON.parse(prevWfpRaw);
+              const prevWfrRaw = readChunkedProp_(props, coPendingWriteRKey);
+              if (prevWfrRaw) prevWfrObj = JSON.parse(prevWfrRaw);
+            } catch (wfReadErr) {
+              if (wfReadErr && wfReadErr.isMissingChunk) {
+                return { success: false, snapshotCorrupted: true, message: '偵測到未完整之結帳寫入旗標快照，請聯繫賣家於試算表確認訂單狀態後再繼續結帳！' };
+              }
+              return { success: false, message: '系統暫時無法讀取結帳寫入旗標，請稍候重試！' };
+            }
+            const prevWfpMatches = Boolean(prevWfpObj && prevWfpObj.checkoutId === targetCidStr && prevWfpObj.wp === true);
+            const prevWfrMatches = Boolean(prevWfrObj && prevWfrObj.checkoutId === targetCidStr && prevWfrObj.wr === true);
+            const existingHadLastFive = Boolean(String(existingPendingObj.lastFive || '').trim()) ||
+              prevWfrMatches ||
+              Array.from(allowedRetryLastFives).some(v => v && v !== incomingLastFive) ||
+              successfulIndices.some(rIdx => {
+                const oid = String(rows[rIdx - 1][0] || '').trim();
+                const sEntry = oid && existingSnap[oid] ? existingSnap[oid] : null;
+                return Boolean(sEntry && sEntry.wr === true);
+              });
+            if (existingHadLastFive && !incomingLastFive) {
+              return { success: false, message: '前一筆未完成結帳已包含匯款後五碼，請重新整理頁面確認後再試！' };
+            }
+            const prevOutIds = Array.isArray(existingPendingObj.outOrderIds) ? existingPendingObj.outOrderIds : [];
+            const hasPromotedOutItem = batchIndices.some(rIdx => {
+              const rArr = rows[rIdx - 1];
+              const oid = String(rArr[0] || '').trim();
+              if (!oid || !prevOutIds.includes(oid)) return false;
+              const currShip = String(rArr[18] || '').trim();
+              return !currShip.includes('缺貨') && !currShip.includes('斷貨') && !currShip.includes('取消') &&
+                (currShip.includes('成功') || currShip.includes('採買') || currShip.includes('通知'));
+            });
+            if (hasPromotedOutItem) {
+              reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, '');
+              return { success: false, message: '部分商品採購狀態已更新，請重新整理頁面確認最新結帳金額！' };
+            }
+            const hasLegacyMissingPR = successfulIndices.some(rIdx => {
+              const oid = String(rows[rIdx - 1][0] || '').trim();
+              if (!oid || !existingSnap[oid] || prevOutIds.includes(oid)) return false;
+              const sEntry = existingSnap[oid];
+              return (!Object.prototype.hasOwnProperty.call(sEntry, 'wp') && Boolean(checkoutData.note) && !Object.prototype.hasOwnProperty.call(sEntry, 'p')) ||
+                (!Object.prototype.hasOwnProperty.call(sEntry, 'wr') && Boolean(lastFiveFormatted) && !Object.prototype.hasOwnProperty.call(sEntry, 'r'));
+            });
+            if (hasLegacyMissingPR) {
+              reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, '');
+              return { success: false, message: '已自動還原舊版未完成結帳資料，請重新整理頁面確認後再送出結帳！' };
+            }
+            if (checkoutData.note && !prevWfpMatches) {
+              const nextPMap = {};
+              successfulIndices.forEach(rIdx => {
+                const oid = String(rows[rIdx - 1][0] || '').trim();
+                const sEntry = oid && existingSnap[oid] ? existingSnap[oid] : null;
+                if (oid && (!sEntry || sEntry.wp !== true)) {
+                  nextPMap[oid] = String(rows[rIdx - 1][15] || '');
+                }
+              });
+              if (Object.keys(nextPMap).length > 0) {
+                try {
+                  writeChunkedProp_(props, coPendingWritePKey, JSON.stringify({
+                    checkoutId: targetCidStr,
+                    wp: true,
+                    pMap: nextPMap
+                  }));
+                } catch (snapFlagPErr) {
+                  return { success: false, message: '系統暫時無法更新結帳備註紀錄，請稍候重試！' };
+                }
+              }
+            }
+            if (lastFiveFormatted && !prevWfrMatches) {
+              const nextRMap = {};
+              successfulIndices.forEach(rIdx => {
+                const oid = String(rows[rIdx - 1][0] || '').trim();
+                const sEntry = oid && existingSnap[oid] ? existingSnap[oid] : null;
+                if (oid && (!sEntry || sEntry.wr !== true)) {
+                  nextRMap[oid] = String(rows[rIdx - 1][17] || '');
+                }
+              });
+              if (Object.keys(nextRMap).length > 0) {
+                try {
+                  writeChunkedProp_(props, coPendingWriteRKey, JSON.stringify({
+                    checkoutId: targetCidStr,
+                    wr: true,
+                    rMap: nextRMap
+                  }));
+                } catch (snapFlagRErr) {
+                  return { success: false, message: '系統暫時無法更新結帳匯款紀錄，請稍候重試！' };
+                }
+              }
+            }
+            hasExistingPendingSnap = true;
+            checkoutId = String(existingPendingObj.checkoutId).trim();
+            const reqLastFiveStr = String(checkoutData.lastFive || '').trim();
+            if (reqLastFiveStr) {
+              try {
+                const l5List = [];
+                if (existingPendingObj.lastFive) l5List.push(String(existingPendingObj.lastFive).trim());
+                const prevL5Raw = props.getProperty(coPendingLast5Key);
+                let prevMatchedCid = false;
+                let prevL5Count = 0;
+                if (prevL5Raw) {
+                  const prevParsed = JSON.parse(prevL5Raw);
+                  if (prevParsed && !Array.isArray(prevParsed) && prevParsed.checkoutId === checkoutId && Array.isArray(prevParsed.list)) {
+                    prevMatchedCid = true;
+                    prevL5Count = prevParsed.list.length;
+                    prevParsed.list.forEach(v => { if (v && !l5List.includes(String(v).trim())) l5List.push(String(v).trim()); });
+                  }
+                }
+                const hadNewLastFive = !l5List.includes(reqLastFiveStr);
+                if (hadNewLastFive) l5List.push(reqLastFiveStr);
+                if (!prevMatchedCid || hadNewLastFive || l5List.length !== prevL5Count) {
+                  props.setProperty(coPendingLast5Key, JSON.stringify({ checkoutId: checkoutId, list: l5List }));
+                }
+              } catch (syncSnapErr) {
+                return { success: false, message: '系統暫時無法更新結帳交易紀錄，請稍候重試！' };
+              }
+            }
+          }
+        } catch (snapParseErr) {
+          return { success: false, message: '結帳交易紀錄解析異常，請重新整理頁面後再試！' };
+        }
+      }
+    }
     if (coTxKey && !hasExistingPendingSnap) {
       try {
         const outOrderIds = outOfStockIndices.map(rIdx => String(rows[rIdx - 1][0] || '').trim()).filter(Boolean);
@@ -2905,11 +3184,11 @@
             q: String(rArr[16] || ''),
             s: String(rArr[18] || '')
           };
-          if (isSucc && checkoutData.note) {
-            itemSnap.p = String(rArr[15] || '');
-          }
-          if (isSucc && lastFiveFormatted) {
-            itemSnap.r = String(rArr[17] || '');
+          if (isSucc) {
+            itemSnap.wp = Boolean(checkoutData.note);
+            itemSnap.wr = Boolean(lastFiveFormatted);
+            if (itemSnap.wp) itemSnap.p = String(rArr[15] || '');
+            if (itemSnap.wr) itemSnap.r = String(rArr[17] || '');
           }
           if (!String(rArr[22] || '').trim() && memberRealName) {
             itemSnap.w = '';
@@ -3016,6 +3295,9 @@
       try { PropertiesService.getScriptProperties().deleteProperty(coTxKey); } catch (txClearErr) { }
     }
     deleteChunkedProp_(props, coPendingUserKey);
+    try { props.deleteProperty(coPendingLast5Key); } catch (txClearL5Err) { }
+    deleteChunkedProp_(props, coPendingWritePKey);
+    deleteChunkedProp_(props, coPendingWriteRKey);
 
     // 更新顧客歸戶 (更新最近包裹收件人姓名/電話與常用地址，嚴格不覆蓋會員真實姓名與會員電話；純缺貨 0 元歸檔不寫入佔位資訊)
     if (custSheet && successfulIndices.length > 0) {
@@ -3457,9 +3739,11 @@
         let hasRbLock = false;
         try {
           hasRbLock = rbLock.tryLock(5000);
-          if (hasRbLock && props.getProperty(coPendingUserKey)) {
+          if (hasRbLock) {
             rows = orderSheet.getDataRange().getValues();
-            reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, '');
+            if (props.getProperty(coPendingUserKey)) {
+              reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, '');
+            }
           }
         } finally {
           if (hasRbLock) { try { rbLock.releaseLock(); } catch (e) { } }
@@ -6484,10 +6768,10 @@ function testTelegramInEditor() {
           if (cacheLock) {
             hasCacheLock = cacheLock.tryLock(5000);
             if (!hasCacheLock) {
-              shouldReturnThrottled = true;
+              return { success: false, retryable: true, lockContended: true, page: pagePath, message: '系統忙碌中，請稍候重試' };
             }
           }
-          pvCache = !shouldReturnThrottled ? CacheService.getScriptCache() : null;
+          pvCache = CacheService.getScriptCache();
           if (pvCache) {
               const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, visitorId + '|' + pagePath + '|' + productId);
               const throttleKey = 'pv_' + Utilities.base64EncodeWebSafe(digest).slice(0, 60);

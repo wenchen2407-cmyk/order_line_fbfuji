@@ -1240,10 +1240,10 @@
           if (cacheLock) {
             hasCacheLock = cacheLock.tryLock(5000);
             if (!hasCacheLock) {
-              shouldReturnThrottled = true;
+              return { success: false, retryable: true, lockContended: true, page: pagePath, message: '系統忙碌中，請稍候重試' };
             }
           }
-          pvCache = !shouldReturnThrottled ? CacheService.getScriptCache() : null;
+          pvCache = CacheService.getScriptCache();
           if (pvCache) {
               const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, visitorId + '|' + pagePath + '|' + productId);
               const throttleKey = 'pv_' + Utilities.base64EncodeWebSafe(digest).slice(0, 60);

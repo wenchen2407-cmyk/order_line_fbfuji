@@ -1109,7 +1109,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261213_v1';
+    const APP_VER = '20261214_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -2499,14 +2499,13 @@
         btnUnlock.textContent = '⚡ 正在為您開通 VIP 權限...';
       }
 
-      // 1. 同步寫入本地快取
-      saveCustomerProfile(profile);
-      loadSavedCustomerInfo();
-
-      // 2. 寫入 Google 試算表【顧客歸戶】
+      // 1. 寫入 Google 試算表【顧客歸戶】（必須後端確認建檔成功才寫入本地快取並解鎖）
       if (CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
+        let regOk = false;
+        let regErrMsg = '';
+        let liveIdToken = '';
         try {
-          const liveIdToken = currentUser.idToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
+          liveIdToken = currentUser.idToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
           const regRes = await fetch(CONFIG.GAS_API_URL, {
             method: 'POST',
             body: JSON.stringify({
@@ -2529,12 +2528,34 @@
             liff.login({ redirectUri: window.location.href });
             return;
           }
+          if (regJson && regJson.success === true) {
+            regOk = true;
+          } else {
+            regErrMsg = (regJson && regJson.message) ? regJson.message : '伺服器未確認會員建檔';
+          }
         } catch (e) {
-          console.warn('線上歸戶同步警告:', e);
+          console.warn('線上歸戶同步失敗:', e);
+          regErrMsg = '網路連線異常，會員資料尚未送達伺服器';
+        }
+        if (!regOk) {
+          if (btnUnlock) {
+            btnUnlock.disabled = false;
+            btnUnlock.textContent = '✨ 確認送出立即解鎖';
+          }
+          if (!liveIdToken && typeof liff !== 'undefined' && typeof liff.login === 'function') {
+            if (confirm(`⚠️ 尚未取得 LINE 驗證身分（${regErrMsg || '本機預覽請先完成 LINE 登入授權'}）。\n\n是否立即前往 LINE 登入授權？`)) {
+              liff.login({ redirectUri: window.location.href });
+            }
+            return;
+          }
+          alert(`⚠️ 加入會員失敗：${regErrMsg}\n\n請檢查網路或重新整理頁面後再試！`);
+          return;
         }
       }
 
-      // 3. 原地瞬間解鎖
+      // 2. 後端建檔確認成功後，同步寫入本地快取並解鎖
+      saveCustomerProfile(profile);
+      loadSavedCustomerInfo();
       unlockVipGate();
       alert('🎉 恭喜您！已成功加入 VIP 連線！');
 
@@ -2612,11 +2633,10 @@
         btnConfirm.textContent = '建立歸戶中...';
       }
 
-      // 1. 同步快取至本地瀏覽器
-      saveCustomerProfile(profile);
-
-      // 2. 立即正式寫入 Google 試算表【顧客歸戶】工作表
+      // 1. 立即正式寫入 Google 試算表【顧客歸戶】（確認建檔成功後才快取與續行）
       if (CONFIG.GAS_API_URL && !CONFIG.GAS_API_URL.includes('YOUR_GAS')) {
+        let regOk = false;
+        let regErrMsg = '';
         try {
           const liveIdToken = currentUser.idToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
           const regRes = await fetch(CONFIG.GAS_API_URL, {
@@ -2641,10 +2661,27 @@
             liff.login({ redirectUri: window.location.href });
             return;
           }
+          if (regJson && regJson.success === true) {
+            regOk = true;
+          } else {
+            regErrMsg = (regJson && regJson.message) ? regJson.message : '伺服器未確認顧客歸戶寫入';
+          }
         } catch (e) {
-          console.warn('線上建立顧客歸戶略過 (已暫存本地):', e);
+          console.warn('線上建立顧客歸戶失敗:', e);
+          regErrMsg = '網路連線異常，顧客資料尚未送達伺服器';
+        }
+        if (!regOk) {
+          if (btnConfirm) {
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = '確認送出';
+          }
+          alert(`⚠️ 建立會員資料失敗：${regErrMsg}\n\n請稍候再試！`);
+          return;
         }
       }
+
+      // 2. 後端建檔成功後，同步快取至本地瀏覽器
+      saveCustomerProfile(profile);
 
       if (btnConfirm) {
         btnConfirm.disabled = false;
