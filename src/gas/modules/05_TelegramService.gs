@@ -90,11 +90,11 @@
   */
   function sendPageViewAlertEmail(info) {
     try {
-      const pagePath = info.pagePath || '';
-      const pageTitle = info.pageTitle || pagePath;
+      const pagePath = sanitizeSheetCell(String(info.pagePath || '').trim().slice(0, 180));
+      const pageTitle = sanitizeSheetCell(String(info.pageTitle || pagePath).trim().slice(0, 180));
       const productId = info.productId || '-';
       const newViews = info.newViews || 1;
-      const userName = String(info.userName || '').trim();
+      const userName = sanitizeSheetCell(String(info.userName || '').trim().slice(0, 100));
       const userId = String(info.userId || '').trim();
       const now = info.now instanceof Date ? info.now : new Date();
       const nowStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyyy/MM/dd HH:mm:ss');
@@ -103,6 +103,7 @@
       let customerRealName = '';
       let customerLineNick = '';
       let customerPhone = '';
+      let customerWriteFailed = false;
       if (userId && !userId.startsWith('GUEST_') && userId !== 'LINE_GUEST' && userId !== 'TEST_USER_999') {
         try {
           const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -201,6 +202,7 @@
             info.device || ''
           );
         } catch (custErr) {
+          customerWriteFailed = true;
           console.warn('反查或自動建立初階顧客歸戶失敗:', custErr);
         }
       }
@@ -214,7 +216,7 @@
       const cacheKey = 'pv_tg_alert_' + encodeURIComponent(pagePath) + '_' + encodeURIComponent(tgVisitorAlertCacheKey);
       const cache = CacheService.getScriptCache();
       if (cache.get(cacheKey)) {
-        return; // 60 秒冷卻略過
+        return { ok: !customerWriteFailed }; // 60 秒冷卻略過
       }
       cache.put(cacheKey, '1', 60);
 
@@ -233,8 +235,10 @@
 
         sendTelegramMessage(tgMsg);
       }
+      return { ok: !customerWriteFailed };
     } catch (err) {
       console.warn('sendPageViewAlertNotification 執行失敗:', err);
+      return { ok: false };
     }
   }
 

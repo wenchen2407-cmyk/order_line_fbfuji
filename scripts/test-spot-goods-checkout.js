@@ -27,7 +27,7 @@ const path = require('path');
 const { getAdminKey } = require('./lib/admin-key');
 
 const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
-const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
+const ADMIN_UID = require('./lib/admin-key').getAdminUid();
 const ADMIN_KEY = getAdminKey('test');
 const ROOT_DIR = path.resolve(__dirname, '..');
 

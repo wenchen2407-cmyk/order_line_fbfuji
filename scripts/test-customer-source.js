@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 
 const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
-const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
+const ADMIN_UID = require('./lib/admin-key').getAdminUid();
 const ADMIN_KEY = require('./lib/admin-key').getAdminKey('test');
 const LOCAL_HOST = 'http://localhost:8888';
 
@@ -154,7 +154,16 @@ async function runGasApiChecks() {
 
     // 3. 呼叫 getCustomerLogs 查驗安全日誌
     console.log(`  ▶️ 查驗【會員動態Log】是否完整寫入安全稽核流水帳...`);
-    const logRes = await fetch(`${TEST_GAS_URL}?action=getCustomerLogs&userId=${ADMIN_UID}&adminToken=${ADMIN_KEY}&limit=5`);
+    const logRes = await fetch(TEST_GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        action: 'getCustomerLogs',
+        adminUserId: ADMIN_UID,
+        adminToken: ADMIN_KEY,
+        limit: 5
+      })
+    });
     const logJson = await logRes.json();
 
     if (logJson.success && Array.isArray(logJson.logs)) {

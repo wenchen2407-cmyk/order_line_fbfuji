@@ -19,4 +19,15 @@ function getAdminKey(env) {
   process.exit(1);
 }
 
-module.exports = { getAdminKey };
+function getAdminUid() {
+  if (process.env.LINE_ORDER_ADMIN_UID) return process.env.LINE_ORDER_ADMIN_UID;
+  const file = path.resolve(__dirname, '..', '..', '.admin-keys.local.json');
+  if (fs.existsSync(file)) {
+    const keys = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (keys.adminUid) return keys.adminUid;
+  }
+  console.error('❌ 找不到管理員 UID：請設定環境變數 LINE_ORDER_ADMIN_UID，或在 .admin-keys.local.json 填入 "adminUid"');
+  process.exit(1);
+}
+
+module.exports = { getAdminKey, getAdminUid };

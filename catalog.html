@@ -6,7 +6,7 @@
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
     (function() {
-      const APP_VER = '20261202_v1';
+      const APP_VER = '20261213_v1';
       function appendVersion(target, searchStr) {
         let [path, q] = target.split('?');
         let params = new URLSearchParams(q || '');
@@ -20,6 +20,24 @@
 
       let search = window.location.search;
       let p = new URLSearchParams(search);
+      const isLocalHost = window.location.hostname === 'localhost' ||
+                          window.location.hostname === '127.0.0.1' ||
+                          window.location.protocol === 'file:' ||
+                          !window.location.hostname;
+
+      // 優先解析 liff.state 中的參數，避免線上網域 ?env=test 透過轉址漏網
+      let stateEnv = '';
+      if (p.has('liff.state')) {
+        try {
+          const _sRaw = decodeURIComponent(p.get('liff.state') || '');
+          const _qIdx = _sRaw.indexOf('?');
+          const _sQuery = _qIdx !== -1 ? _sRaw.slice(_qIdx) : (_sRaw.startsWith('?') ? _sRaw : ('?' + _sRaw));
+          stateEnv = new URLSearchParams(_sQuery).get('env') || '';
+        } catch (e) { }
+      }
+      if (!isLocalHost && (p.get('env') === 'test' || stateEnv === 'test')) {
+        return; // 交由下方主腳本直接顯示「禁止於正式網域使用測試參數」阻斷畫面
+      }
 
       // 判斷是否為明確指定預覽賣場大廳
       const isStoreMode = p.get('view') === 'store' || p.get('mode') === 'buyer' || p.has('store');
@@ -39,7 +57,6 @@
       }
 
       // 🛡️ 核心情境 B：管理員直通後台 (當網址帶有 admin 參數，或在非本地環境且已有管理員標記時)
-      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
       if (!isStoreMode && (isAdminAction || (!isLocalHost && isAdminCached))) {
         document.documentElement.style.display = 'none';
         window.location.replace(appendVersion('admin-card-generator.html', search));
@@ -1299,17 +1316,40 @@
                          window.location.protocol === 'file:' ||
                          !window.location.hostname;
 
-    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，本地環境預設 100% 直連獨立測試機
-    const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = (_envParam === 'test') || (IS_LOCAL_DEV && _envParam !== 'prod');
+    // 僅限本機開發環境允許連線測試機；線上正式網域若誤帶 ?env=test（含 liff.state 包裝）則明確阻斷連線，防止誤寫正式機
+    const _initParams = new URLSearchParams(window.location.search);
+    const _outerEnv = _initParams.get('env') || '';
+    let _stateEnv = '';
+    if (_initParams.has('liff.state')) {
+      try {
+        const _sRawOrig = _initParams.get('liff.state') || '';
+        let _sRaw = _sRawOrig;
+        try { _sRaw = decodeURIComponent(_sRawOrig); } catch (decErr) { }
+        const _qIdx = _sRaw.indexOf('?');
+        const _sQuery = _qIdx !== -1 ? _sRaw.slice(_qIdx) : (_sRaw.startsWith('?') ? _sRaw : ('?' + _sRaw));
+        const _sParams = new URLSearchParams(_sQuery);
+        _stateEnv = _sParams.get('env') || '';
+        for (const [k, v] of _sParams.entries()) {
+          if (!_initParams.has(k)) _initParams.set(k, v);
+        }
+      } catch (e) { }
+    }
+    const _envParam = _initParams.get('env');
+    const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
+    const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261202_v1';
+    const APP_VER = '20261213_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
-      GAS_API_URL: USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL,
+      GAS_API_URL: IS_BLOCKED_HOSTED_TEST ? '' : (USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL),
       IS_TEST_ENV: USE_TEST_ENV
     };
+    if (IS_BLOCKED_HOSTED_TEST) {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.innerHTML = '<div style="max-width:480px;margin:60px auto;padding:24px;text-align:center;font-family:sans-serif;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,0.08);"><div style="font-size:40px;margin-bottom:12px;">⛔</div><h2 style="margin:0 0 8px;color:#dc2626;">禁止於正式網域使用測試參數</h2><p style="color:#475569;font-size:14px;line-height:1.6;">線上正式網域禁止使用 <code>?env=test</code> 參數，請移除該參數或改用本機開發環境連線測試機。</p></div>';
+      });
+    }
 
     let allProducts = [];
     let currentCategory = 'ALL';
@@ -1885,6 +1925,7 @@
     window.addEventListener('orientationchange', updateStickyHeaderOffset);
 
     window.onload = function() {
+      if (IS_BLOCKED_HOSTED_TEST) return;
       // 0. 即時測量頂部 Header 置頂高度
       updateStickyHeaderOffset();
 
@@ -1956,18 +1997,31 @@
         const gasUrl = (typeof CONFIG !== 'undefined' && CONFIG.GAS_API_URL) ? CONFIG.GAS_API_URL : '';
         if (!gasUrl || gasUrl.includes('YOUR_GAS')) return;
 
-        const uname = (document.getElementById('userNameText') ? document.getElementById('userNameText').textContent : '') || (urlParams.get('name') || '');
-        const uid = (currentUserId && currentUserId !== 'TEST_USER_999') ? currentUserId : (urlParams.get('uid') || '');
+        const uname = (document.getElementById('userNameText') ? document.getElementById('userNameText').textContent : '') || '';
+        const uid = (currentUserId && currentUserId !== 'TEST_USER_999') ? currentUserId : '';
+        let currentIdToken = '';
+        try {
+          if (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' && liff.isLoggedIn && liff.isLoggedIn()) {
+            currentIdToken = liff.getIDToken() || '';
+          }
+        } catch (e) {}
+        let visitorId = sessionStorage.getItem('pv_visitor_id');
+        if (!visitorId) {
+          visitorId = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          sessionStorage.setItem('pv_visitor_id', visitorId);
+        }
         const deviceType = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone/iOS' : /Android/i.test(navigator.userAgent) ? 'Android' : /Macintosh/i.test(navigator.userAgent) ? 'Mac (電腦)' : /Windows/i.test(navigator.userAgent) ? 'Windows (電腦)' : '行動/電腦裝置';
 
         const payload = {
           action: 'recordPageView',
+          idToken: currentIdToken,
           data: {
             page: pageKey || 'catalog.html',
             title: pageTitle || '🇯🇵🇰🇷 連線商品大廳首頁',
             productId: productId || '-',
             userId: uid,
             userName: (uname !== '訪客' && uname !== '載入中...') ? uname : '',
+            visitorId: visitorId,
             device: deviceType
           }
         };
@@ -2659,7 +2713,7 @@
           const dateParts = parts[0].replace(/-/g, '/').split('/');
           const mmdd = (dateParts.length >= 3) ? `${dateParts[1]}/${dateParts[2]}` : parts[0];
           const timePart = parts[1] || '';
-          const displayLabel = timePart ? `${mmdd} ${timePart}` : mmdd;
+          const displayLabel = escapeHtml(timePart ? `${mmdd} ${timePart}` : mmdd);
           deadlineBadgeHtml = `<span class="card-deadline-bottom-right">⏰ ${displayLabel} 結單</span>`;
         }
 
@@ -2673,7 +2727,7 @@
             const pDateParts = pParts[0].replace(/-/g, '/').split('/');
             const pMmdd = (pDateParts.length >= 3) ? `${pDateParts[1]}/${pDateParts[2]}` : pParts[0];
             const pTime = pParts[1] || '';
-            const pDisplay = pTime ? `${pMmdd} ${pTime}` : pMmdd;
+            const pDisplay = escapeHtml(pTime ? `${pMmdd} ${pTime}` : pMmdd);
             promoTimeTagHtml = `<div class="card-promo-time-tag">🔥 優惠至 ${pDisplay}</div>`;
           } else {
             promoTimeTagHtml = `<div class="card-promo-time-tag">🔥 限時特價優惠中</div>`;

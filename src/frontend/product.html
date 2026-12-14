@@ -1087,16 +1087,40 @@
       !window.location.hostname;
 
     // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，預設本機連測試庫、線上連正式庫
-    const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
+    // 僅限本機開發環境允許連線測試機；線上正式網域若誤帶 ?env=test（含 liff.state 包裝）則明確阻斷連線，防止誤寫正式機
+    const _initParams = new URLSearchParams(window.location.search);
+    const _outerEnv = _initParams.get('env') || '';
+    let _stateEnv = '';
+    if (_initParams.has('liff.state')) {
+      try {
+        const _sRawOrig = _initParams.get('liff.state') || '';
+        let _sRaw = _sRawOrig;
+        try { _sRaw = decodeURIComponent(_sRawOrig); } catch (decErr) { }
+        const _qIdx = _sRaw.indexOf('?');
+        const _sQuery = _qIdx !== -1 ? _sRaw.slice(_qIdx) : (_sRaw.startsWith('?') ? _sRaw : ('?' + _sRaw));
+        const _sParams = new URLSearchParams(_sQuery);
+        _stateEnv = _sParams.get('env') || '';
+        for (const [k, v] of _sParams.entries()) {
+          if (!_initParams.has(k)) _initParams.set(k, v);
+        }
+      } catch (e) { }
+    }
+    const _envParam = _initParams.get('env');
+    const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
+    const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261202_v1';
+    const APP_VER = '20261213_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
-      GAS_API_URL: USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL,
+      GAS_API_URL: IS_BLOCKED_HOSTED_TEST ? '' : (USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL),
       IS_TEST_ENV: USE_TEST_ENV
     };
+    if (IS_BLOCKED_HOSTED_TEST) {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.innerHTML = '<div style="max-width:480px;margin:60px auto;padding:24px;text-align:center;font-family:sans-serif;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,0.08);"><div style="font-size:40px;margin-bottom:12px;">⛔</div><h2 style="margin:0 0 8px;color:#dc2626;">禁止於正式網域使用測試參數</h2><p style="color:#475569;font-size:14px;line-height:1.6;">線上正式網域禁止使用 <code>?env=test</code> 參數，請移除該參數或改用本機開發環境連線測試機。</p></div>';
+      });
+    }
 
     // 狀態變數
     let currentProduct = null;
@@ -1121,12 +1145,13 @@
       return '';
     }
 
-    // 網址參數取得指定商品 ID (相容 ?p=, ?pid=, ?productId=, ?id=)
-    const urlParams = new URLSearchParams(window.location.search);
+    // 網址參數取得指定商品 ID (相容 ?p=, ?pid=, ?productId=, ?id=，並沿用已合併 liff.state 的 _initParams)
+    const urlParams = _initParams;
     const targetProductId = urlParams.get('p') || urlParams.get('pid') || urlParams.get('productId') || urlParams.get('id') || 'P001';
 
     // 初始化頁面 (秒開並行架構)
     window.onload = () => {
+      if (IS_BLOCKED_HOSTED_TEST) return;
       // 0. 若網址帶有 action=orders 直接導向個人訂單清單 (例如從專屬通知卡進入)
       if (urlParams.get('action') === 'orders') {
         const cached = localStorage.getItem('liff_user_profile') || sessionStorage.getItem('liff_user_profile');
@@ -1631,18 +1656,31 @@
         const gasUrl = (typeof CONFIG !== 'undefined' && CONFIG.GAS_API_URL) ? CONFIG.GAS_API_URL : '';
         if (!gasUrl || gasUrl.includes('YOUR_GAS')) return;
 
-        const uid = (currentUser && currentUser.userId && currentUser.userId !== 'TEST_USER_999') ? currentUser.userId : (urlParams.get('uid') || '');
-        const uname = (currentUser && currentUser.displayName && currentUser.displayName !== '訪客預覽') ? currentUser.displayName : (urlParams.get('name') || '');
+        const uid = (currentUser && currentUser.userId && currentUser.userId !== 'TEST_USER_999') ? currentUser.userId : '';
+        const uname = (currentUser && currentUser.displayName && currentUser.displayName !== '訪客預覽') ? currentUser.displayName : '';
+        let currentIdToken = '';
+        try {
+          if (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' && liff.isLoggedIn && liff.isLoggedIn()) {
+            currentIdToken = liff.getIDToken() || '';
+          }
+        } catch (e) {}
+        let visitorId = sessionStorage.getItem('pv_visitor_id');
+        if (!visitorId) {
+          visitorId = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          sessionStorage.setItem('pv_visitor_id', visitorId);
+        }
         const deviceType = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone/iOS' : /Android/i.test(navigator.userAgent) ? 'Android' : /Macintosh/i.test(navigator.userAgent) ? 'Mac (電腦)' : /Windows/i.test(navigator.userAgent) ? 'Windows (電腦)' : '行動/電腦裝置';
 
         const payload = {
           action: 'recordPageView',
+          idToken: currentIdToken,
           data: {
             page: pageKey || ('product.html?p=' + productId),
             title: pageTitle || (document.title || '商品內頁'),
             productId: productId || '-',
             userId: uid,
             userName: uname,
+            visitorId: visitorId,
             device: deviceType
           }
         };
@@ -2256,7 +2294,6 @@
 
     // 智慧來源管道解析與保存 (支援 ?src=fb / line / ig / friend / other 或自動辨識 referrer)
     function detectAndSaveVisitorSource() {
-      const urlParams = new URLSearchParams(window.location.search);
       const srcParam = (urlParams.get('src') || urlParams.get('source') || urlParams.get('ref') || '').toLowerCase().trim();
       let detectedSource = '';
 

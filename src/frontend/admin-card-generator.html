@@ -4644,17 +4644,40 @@
                          window.location.protocol === 'file:' ||
                          !window.location.hostname;
 
-    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，本地環境預設 100% 直連獨立測試機
-    const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = (_envParam === 'test') || (IS_LOCAL_DEV && _envParam !== 'prod');
+    // 僅限本機開發環境允許連線測試機；線上正式網域若誤帶 ?env=test（含 liff.state 包裝）則明確阻斷連線，防止誤寫正式機
+    const _initParams = new URLSearchParams(window.location.search);
+    const _outerEnv = _initParams.get('env') || '';
+    let _stateEnv = '';
+    if (_initParams.has('liff.state')) {
+      try {
+        const _sRawOrig = _initParams.get('liff.state') || '';
+        let _sRaw = _sRawOrig;
+        try { _sRaw = decodeURIComponent(_sRawOrig); } catch (decErr) { }
+        const _qIdx = _sRaw.indexOf('?');
+        const _sQuery = _qIdx !== -1 ? _sRaw.slice(_qIdx) : (_sRaw.startsWith('?') ? _sRaw : ('?' + _sRaw));
+        const _sParams = new URLSearchParams(_sQuery);
+        _stateEnv = _sParams.get('env') || '';
+        for (const [k, v] of _sParams.entries()) {
+          if (!_initParams.has(k)) _initParams.set(k, v);
+        }
+      } catch (e) { }
+    }
+    const _envParam = _initParams.get('env');
+    const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
+    const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261202_v1';
+    const APP_VER = '20261213_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
-      GAS_API_URL: USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL,
+      GAS_API_URL: IS_BLOCKED_HOSTED_TEST ? '' : (USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL),
       IS_TEST_ENV: USE_TEST_ENV
     };
+    if (IS_BLOCKED_HOSTED_TEST) {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.innerHTML = '<div style="max-width:480px;margin:60px auto;padding:24px;text-align:center;font-family:sans-serif;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,0.08);"><div style="font-size:40px;margin-bottom:12px;">⛔</div><h2 style="margin:0 0 8px;color:#dc2626;">禁止於正式網域使用測試參數</h2><p style="color:#475569;font-size:14px;line-height:1.6;">線上正式網域禁止使用 <code>?env=test</code> 參數，請移除該參數或改用本機開發環境連線測試機。</p></div>';
+      });
+    }
 
     let allProducts = [];
     let storeSettings = {};
@@ -4663,6 +4686,7 @@
     let liffInClient = false;
     let liffCanShare = false;
     let currentAdminUserId = '';
+    let currentAdminIdToken = '';
     let currentAdminUserName = '';
     let currentAdminToken = '';
     let isVerifiedAdmin = false;
@@ -4929,6 +4953,7 @@
         action: 'saveCategoryTree',
         adminUserId: currentAdminUserId || '',
         adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
         data: {
           tree: categoryData,
           renameMap: renameMap || {}
@@ -5092,7 +5117,7 @@
         listEl.innerHTML = createSelectedTags.map(tag => `
           <span class="selected-tag-pill-cust">
             <span>${escapeHtml(tag)}</span>
-            <span class="tag-remove-x" title="移除此項" onclick="removeCreateSelectedTag('${escapeHtml(tag)}')">✕</span>
+            <span class="tag-remove-x" title="移除此項" data-tag="${escapeHtml(tag)}" onclick="removeCreateSelectedTag(this.getAttribute('data-tag'))">✕</span>
           </span>
         `).join('');
       }
@@ -5112,7 +5137,7 @@
         listEl.innerHTML = editSelectedTags.map(tag => `
           <span class="selected-tag-pill-cust">
             <span>${escapeHtml(tag)}</span>
-            <span class="tag-remove-x" title="移除此項" onclick="removeEditSelectedTag('${escapeHtml(tag)}')">✕</span>
+            <span class="tag-remove-x" title="移除此項" data-tag="${escapeHtml(tag)}" onclick="removeEditSelectedTag(this.getAttribute('data-tag'))">✕</span>
           </span>
         `).join('');
       }
@@ -5153,7 +5178,7 @@
         listEl.innerHTML = batchSelectedTags.map(tag => `
           <span class="selected-tag-pill-cust">
             <span>${escapeHtml(tag)}</span>
-            <span class="tag-remove-x" title="移除此項" onclick="removeBatchSelectedTag('${escapeHtml(tag)}')">✕</span>
+            <span class="tag-remove-x" title="移除此項" data-tag="${escapeHtml(tag)}" onclick="removeBatchSelectedTag(this.getAttribute('data-tag'))">✕</span>
           </span>
         `).join('');
       }
@@ -5202,8 +5227,8 @@
           if (isEditingThisSub) {
             return `
               <span class="subcat-tag-pill" style="border-color:#0284c7; background:#f0f9ff; padding:2px 4px;">
-                <input type="text" id="inlineSubInput_${pIdx}" class="inline-edit-input" style="width:90px; padding:2px 5px; font-size:11px;" value="${escapeHtml(sub)}" onkeydown="if(event.key==='Enter') saveInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">
-                <button type="button" class="btn-icon-action success" style="width:20px; height:20px; font-size:10px;" title="儲存" onclick="saveInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">✓</button>
+                <input type="text" id="inlineSubInput_${pIdx}" class="inline-edit-input" style="width:90px; padding:2px 5px; font-size:11px;" value="${escapeHtml(sub)}" data-pidx="${pIdx}" data-sub="${escapeHtml(sub)}" onkeydown="if(event.key==='Enter') saveInlineEditSub(Number(this.getAttribute('data-pidx')), this.getAttribute('data-sub'))">
+                <button type="button" class="btn-icon-action success" style="width:20px; height:20px; font-size:10px;" title="儲存" data-pidx="${pIdx}" data-sub="${escapeHtml(sub)}" onclick="saveInlineEditSub(Number(this.getAttribute('data-pidx')), this.getAttribute('data-sub'))">✓</button>
                 <button type="button" class="btn-icon-action" style="width:20px; height:20px; font-size:10px;" title="取消" onclick="cancelInlineEditSub()">✕</button>
               </span>
             `;
@@ -5212,8 +5237,8 @@
           return `
             <span class="subcat-tag-pill">
               <span>${escapeHtml(sub)}</span>
-              <span class="subcat-edit-btn" title="編輯次類" onclick="startInlineEditSub(${pIdx}, '${escapeHtml(sub)}')">✏️</span>
-              <span class="subcat-del-btn" title="刪除次類" onclick="deleteSubCategory(${pIdx}, '${escapeHtml(sub)}')">🗑️</span>
+              <span class="subcat-edit-btn" title="編輯次類" data-pidx="${pIdx}" data-sub="${escapeHtml(sub)}" onclick="startInlineEditSub(Number(this.getAttribute('data-pidx')), this.getAttribute('data-sub'))">✏️</span>
+              <span class="subcat-del-btn" title="刪除次類" data-pidx="${pIdx}" data-sub="${escapeHtml(sub)}" onclick="deleteSubCategory(Number(this.getAttribute('data-pidx')), this.getAttribute('data-sub'))">🗑️</span>
             </span>
           `;
         }).join('');
@@ -5485,7 +5510,33 @@
              !window.location.hostname;
     }
 
-    // 🔐 統一透過 POST Body 傳遞管理員雙重驗證憑證 (禁止於 GET URL 暴露 adminToken)
+    function reauthenticateAdminLiff(redirectTarget) {
+      if (typeof liff !== 'undefined' && typeof liff.isInClient === 'function' && liff.isInClient()) {
+        const vPart = (typeof CONFIG !== 'undefined' && CONFIG.APP_VER) ? `&v=${encodeURIComponent(CONFIG.APP_VER)}` : '';
+        window.location.replace(`https://liff.line.me/${CONFIG.LIFF_ID}?action=admin${vPart}`);
+        return;
+      }
+      if (typeof liff !== 'undefined' && typeof liff.login === 'function') {
+        liff.login({ redirectUri: redirectTarget || window.location.href });
+      }
+    }
+
+    function getAdminIdToken() {
+      try {
+        if (typeof liff !== 'undefined' && typeof liff.isLoggedIn === 'function') {
+          if (liff.isLoggedIn()) {
+            currentAdminIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
+          } else {
+            currentAdminIdToken = '';
+          }
+        }
+      } catch (e) {
+        currentAdminIdToken = '';
+      }
+      return currentAdminIdToken || '';
+    }
+
+    // 🔐 統一透過 POST Body 傳遞管理員三重驗證憑證 (idToken + adminUserId + adminToken，禁止於 GET URL 暴露)
     function adminFetchPost(action, extraPayload = {}) {
       return fetch(CONFIG.GAS_API_URL, {
         method: 'POST',
@@ -5493,13 +5544,15 @@
         body: JSON.stringify(Object.assign({
           action: action,
           adminUserId: currentAdminUserId || '',
-          adminToken: currentAdminToken || ''
+          adminToken: currentAdminToken || '',
+          idToken: getAdminIdToken()
         }, extraPayload))
       });
     }
 
     window.onload = async () => {
-      const isLocal = checkIsLocalEnv();
+      if (IS_BLOCKED_HOSTED_TEST) return;
+      const isLocal = checkIsLocalEnv() && CONFIG.IS_TEST_ENV;
       try {
         // 清理舊版不安全之 localStorage 永久性 Token
         localStorage.removeItem('line_order_admin_token');
@@ -5610,6 +5663,7 @@
             const profile = await liff.getProfile();
             currentAdminUserId = profile.userId || '';
             currentAdminUserName = profile.displayName || '';
+            currentAdminIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
           } catch (pErr) {
             console.warn('取得 LINE Profile 失敗:', pErr);
           }
@@ -5623,7 +5677,7 @@
 
     // 🔐 管理員專用 LINE 登入引導 (自動標記意圖，防止 OAuth 回調落入大廳)
     function loginWithLineAdmin() {
-      const isLocal = checkIsLocalEnv();
+      const isLocal = checkIsLocalEnv() && CONFIG.IS_TEST_ENV;
       if (isLocal) {
         currentAdminUserName = '系統管理員 (本機測試)';
         verifyAndUnlockAdminHub();
@@ -5639,7 +5693,7 @@
         // 確保 LINE OAuth 100% 接受不報錯，並由 index.html 的靜默授權中繼完成換 Token 後瞬間切換回後台
         const basePath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1);
         const redirectTarget = window.location.origin + basePath + 'index.html?action=admin&v=' + APP_VER;
-        liff.login({ redirectUri: redirectTarget });
+        reauthenticateAdminLiff(redirectTarget);
       }
     }
 
@@ -5669,7 +5723,8 @@
       const gateActions = document.getElementById('adminAuthGateActions');
       const protectedContent = document.getElementById('adminProtectedContent');
 
-      const isLocal = checkIsLocalEnv();
+      if (IS_BLOCKED_HOSTED_TEST) return;
+      const isLocal = checkIsLocalEnv() && CONFIG.IS_TEST_ENV;
 
       // 🌟 核心自癒防護：若在線上環境打開且在手機 LINE 內部卻未取得 UID，自動透過官方 LIFF 中繼取回身分
       if (!currentAdminUserId && !isLocal && (liffInClient || (navigator.userAgent && navigator.userAgent.includes('Line')))) {
@@ -5680,8 +5735,10 @@
         }
       }
 
-      // 情境 1：線上環境尚未登入 LINE
-      if (!currentAdminUserId && !isLocal) {
+      // 情境 1：線上環境尚未登入 LINE 或 ID Token 已過期/缺失（禁止只靠本機快取 UID 進入 PIN 門禁）
+      const hasLiveIdToken = Boolean(getAdminIdToken());
+      if (!isLocal && (!currentAdminUserId || !hasLiveIdToken)) {
+        if (!hasLiveIdToken) currentAdminUserId = '';
         isVerifiedAdmin = false;
         if (protectedContent) protectedContent.style.display = 'none';
         if (gate) gate.style.display = 'block';
@@ -5763,20 +5820,37 @@
 
       // 雙重驗證：透過 POST Body 向 GAS 後端發送 UID + PIN
       let adminPass = false;
+      let authExpired = false;
       try {
         const res = await adminFetchPost('verifyAdmin');
         const json = await res.json();
-        if (json && json.success && json.isAdmin) {
+        if (json && json.authExpired) {
+          authExpired = true;
+        } else if (json && json.success && json.isAdmin) {
           adminPass = true;
         }
       } catch (err) {
         console.warn('向後端驗證管理員雙重身分失敗:', err);
       }
 
+      if (authExpired && typeof liff !== 'undefined' && !IS_LOCAL_DEV) {
+        currentAdminIdToken = '';
+        let adminAuthRetried = false;
+        try { adminAuthRetried = Boolean(sessionStorage.getItem('admin_liff_auth_retry')); } catch (e) {}
+        if (!adminAuthRetried) {
+          try { sessionStorage.setItem('admin_liff_auth_retry', '1'); } catch (e) {}
+          alert('LINE 管理員登入憑證已逾時，將為您重新導向驗證身分');
+          reauthenticateAdminLiff(window.location.href);
+          return;
+        }
+        try { sessionStorage.removeItem('admin_liff_auth_retry'); } catch (e) {}
+      }
+
       isVerifiedAdmin = adminPass;
       updateLiffStatusBadge();
 
       if (isVerifiedAdmin) {
+        try { sessionStorage.removeItem('admin_liff_auth_retry'); } catch (e) {}
         // ✅ 通過雙重驗證：隱藏門禁卡、解鎖完整後台介面並載入資料 (通行碼僅存於 sessionStorage)
         try {
           localStorage.setItem('line_order_is_admin', '1');
@@ -6220,97 +6294,8 @@
       } catch (e) { }
     }
 
-    let notifyCustomers = [
-      {
-        userId: 'Ub22df295e9a98eb46e873534e8123285',
-        name: '趙珮瑜',
-        phone: '0925564080',
-        type: 'checkout',
-        successCount: 4,
-        outOfStockCount: 0,
-        pendingCount: 0,
-        totalAmount: 1490,
-        isNotified: false,
-        items: [
-          {
-            orderId: 'OD261005110439737',
-            productId: 'K2610040003',
-            productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-            spec: '抹茶拿鐵',
-            quantity: 3,
-            unitPrice: 170,
-            subtotal: 510,
-            status: 'success'
-          },
-          {
-            orderId: 'OD261005110511336',
-            productId: 'K2610040005',
-            productName: '韓國🇰🇷 韓國 Dr.Reju-All PDRN藍銅勝肽精華 30ml',
-            spec: '單一規格',
-            quantity: 1,
-            unitPrice: 980,
-            subtotal: 980,
-            status: 'success'
-          }
-        ]
-      },
-      {
-        userId: 'U022acdc062e1bf86ac37672f40ff8c1b',
-        name: '徐偉萍',
-        phone: '0966916243',
-        type: 'checkout',
-        successCount: 1,
-        outOfStockCount: 0,
-        pendingCount: 0,
-        totalAmount: 890,
-        isNotified: false,
-        items: [
-          {
-            orderId: 'OD261010184212940',
-            productId: 'J2610100006',
-            productName: '日本🇯🇵 Blue Bottle Coffee藍瓶咖啡 Craft Matcha 抹茶粉 30g',
-            spec: '單一規格',
-            quantity: 1,
-            unitPrice: 890,
-            subtotal: 890,
-            status: 'success'
-          }
-        ]
-      },
-      {
-        userId: 'U42b4224d204cf51fe3da41c29e16870c',
-        name: '吳珮嵐',
-        phone: '0919251883',
-        type: 'pending',
-        successCount: 0,
-        outOfStockCount: 0,
-        pendingCount: 2,
-        totalAmount: 0,
-        items: [
-          {
-            orderId: 'OD261020204410718',
-            productId: 'J2610200001',
-            productName: '韓國🇰🇷 🌿VT PDRN頭皮精華100ml',
-            spec: '單一規格',
-            quantity: 1,
-            unitPrice: 500,
-            subtotal: 500,
-            status: 'pending'
-          },
-          {
-            orderId: 'OD261111141220163',
-            productId: 'T2611100001',
-            productName: '日本🇯🇵 CAPTAIN SWEETS BURGER 漢堡餅 奶油太妃糖',
-            spec: '8入',
-            quantity: 1,
-            unitPrice: 690,
-            subtotal: 690,
-            status: 'pending'
-          }
-        ]
-      }
-    ];
-    let notifyStats = { totalCheckoutCustomers: 2, totalSuccessItems: 5, totalPendingAmount: 2380 };
+    let notifyCustomers = [];
+    let notifyStats = { totalCheckoutCustomers: 0, totalSuccessItems: 0, totalPendingAmount: 0 };
 
     async function loadCustomerNotifyList() {
       const container = document.getElementById('customerNotifyList');
@@ -6502,7 +6487,8 @@
         alert('⚠️ 該顧客缺少 LINE User ID，無法預覽專屬訂單！');
         return;
       }
-      const url = `my-orders.html?uid=${encodeURIComponent(userId)}&name=${encodeURIComponent(name || '')}&preview=1&v=${APP_VER}`;
+      const envPart = _envParam ? `&env=${encodeURIComponent(_envParam)}` : '';
+      const url = `my-orders.html?uid=${encodeURIComponent(userId)}&name=${encodeURIComponent(name || '')}&preview=1${envPart}&v=${APP_VER}`;
       window.open(url, '_blank');
     }
 
@@ -6673,7 +6659,7 @@
             fetch(CONFIG.GAS_API_URL, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'markCustomerNotified', userId: userId, adminUserId: currentAdminUserId, adminToken: currentAdminToken }),
+              body: JSON.stringify({ action: 'markCustomerNotified', userId: userId, adminUserId: currentAdminUserId, adminToken: currentAdminToken, idToken: getAdminIdToken() }),
               keepalive: true
             }).catch(() => { });
             // 更新本地顧客狀態
@@ -8491,6 +8477,7 @@
                 action: 'uploadImages',
                 adminUserId: currentAdminUserId,
                 adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
                 data: { files: base64Files }
               })
             });
@@ -8630,6 +8617,7 @@
           action: 'addProduct',
           adminUserId: currentAdminUserId,
           adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
           data: {
             id: customId,
             currency: document.getElementById('calcCurrency') ? document.getElementById('calcCurrency').value : 'JPY',
@@ -9320,6 +9308,7 @@
             action: 'batchUpdateProducts',
             adminUserId: currentAdminUserId,
             adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
             data: {
               productIds: ids,
               updateType: 'status',
@@ -9433,6 +9422,7 @@
             action: 'batchUpdateProducts',
             adminUserId: currentAdminUserId,
             adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
             data: {
               productIds: ids,
               updateType: 'supplyMode',
@@ -9551,6 +9541,7 @@
             action: 'batchUpdateProducts',
             adminUserId: currentAdminUserId,
             adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
             data: {
               productIds: ids,
               updateType: 'categoryTags',
@@ -9690,6 +9681,7 @@
             action: 'batchUpdateProducts',
             adminUserId: currentAdminUserId,
             adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
             data: payloadData
           })
         });
@@ -9747,6 +9739,7 @@
             action: 'batchUpdateProducts',
             adminUserId: currentAdminUserId,
             adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
             data: {
               productIds: [productId],
               updateType: 'status',
@@ -10740,6 +10733,7 @@
               action: 'uploadImages',
               adminUserId: currentAdminUserId,
               adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
               data: { files: base64Files }
             })
           });
@@ -10896,6 +10890,7 @@
           action: 'updateProduct',
           adminUserId: currentAdminUserId,
           adminToken: currentAdminToken,
+        idToken: getAdminIdToken(),
           data: {
             id: pid,
             name: name,
@@ -11312,236 +11307,9 @@
 
       station0ProcureGroups = Object.values(prodGroupMap);
 
-      // 2. 整理已完成結帳出貨包裹清單 (Station 4) - 優先保留由 GAS API 讀取之真實試算表包裹
-      if (!Array.isArray(station3Parcels) || station3Parcels.length === 0) {
-        station3Parcels = [
-        {
-          coCode: 'CO261109120110244',
-          userId: 'U093941519e020e132fd537bea8ccd4a0',
-          name: '湯先生',
-          phone: '0913078056',
-          lineName: '✨ (湯先生)',
-          store: '🏪 全家 超商純取貨 ｜ 全家竹北聯發店 (店舖號: 024610)',
-          storeAddr: '新竹縣竹北市聯發店',
-          last5: '87283',
-          trackingCode: '',
-          payStatus: '對帳中，待出貨',
-          shippingStatus: '已完成結帳',
-          note: '匯款3000元+貨到付款100元',
-          processNote: '[付款回報: 中國信託帳號] 時間: 2026/11/09 12:01',
-          shippingFee: 0,
-          total: 3100,
-          items: [
-            {
-              orderId: 'OD261108124142515',
-              productId: 'J2611070002',
-              productName: '日本🇯🇵 無印良品 MUJI 即溶茶粉 透明水瓶專用 茶包 南非國寶茶',
-              spec: '單一規格',
-              quantity: 20,
-              unitPrice: 155,
-              subtotal: 3100,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1cgEe-_qxayhDruXfzTiuO1IXO8Gnz810',
-              status: 'success'
-            }
-          ]
-        },
-        {
-          coCode: 'CO261020173056773',
-          userId: 'U42b4224d204cf51fe3da41c29e16870c',
-          name: '吳珮嵐',
-          phone: '0919251883',
-          lineName: 'Lan (吳珮嵐)',
-          store: '🏪 7-ELEVEN 超商純取貨 ｜ 7-11 警廣門市',
-          storeAddr: '7-11 警廣門市',
-          last5: '已回報待對帳',
-          trackingCode: '',
-          payStatus: '待付款',
-          shippingStatus: '已完成結帳',
-          note: '',
-          processNote: '',
-          shippingFee: 0,
-          total: 5640,
-          items: [
-            {
-              orderId: 'OD261004005248674',
-              productId: 'K2610040003',
-              productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-              spec: '抹茶拿鐵',
-              quantity: 2,
-              unitPrice: 170,
-              subtotal: 170,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1UV0SGPHkJNvt81HUecf_y1Vl39XnCvqI',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261004005356880',
-              productId: 'K2610020001',
-              productName: '韓國🇰🇷 Celimax 視黃醇精華液 A醛 0.1%精華液 15mL',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 790,
-              subtotal: 790,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1HQvRegRK_BegS9mcsE2s1uIiqimqBkTF',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261004005428394',
-              spec: '單一規格',
-              quantity: 4,
-              unitPrice: 185,
-              subtotal: 740,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1jk4tAtJ1oD2PMbERnLlMD3bw7rbvHCGL',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261004014716252',
-              productId: 'K2610040003',
-              productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-              spec: '美式',
-              quantity: 1,
-              unitPrice: 170,
-              subtotal: 170,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1UV0SGPHkJNvt81HUecf_y1Vl39XnCvqI',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261004181825352',
-              productId: 'K2610040005',
-              productName: '韓國🇰🇷 韓國 Dr.Reju-All PDRN藍銅勝肽精華 30ml',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 980,
-              subtotal: 980,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1cskFSATGRXGh2afY1mzF-Kmm2CEFdIhZ',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261005000253351',
-              productId: 'K2610040010',
-              productName: '韓國🇰🇷 AMOS 冰沁薄荷咖啡糖 25g',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 170,
-              subtotal: 170,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1FlpjnrZ5PzZ-oGjNGuQbkflCjAsLdUHS',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261005000316214',
-              productId: 'K2610040011',
-              productName: '韓國🇰🇷 BARISTOL 咖啡糖 32g',
-              spec: '🤎 ESPRESSO 義式濃縮',
-              quantity: 1,
-              unitPrice: 145,
-              subtotal: 145,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1xdoj5mARZdC4bpkwH_GZbs0hbctrswf-',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261005000329780',
-              productId: 'K2610040011',
-              productName: '韓國🇰🇷 BARISTOL 咖啡糖 32g',
-              spec: '🥛 CAFÉ LATTE 咖啡拿鐵',
-              quantity: 1,
-              unitPrice: 145,
-              subtotal: 145,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1xdoj5mARZdC4bpkwH_GZbs0hbctrswf-',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261005132507563',
-              productId: 'K2610050007',
-              productName: '韓國🇰🇷 Dr.Reju-All PD3 彈力 PDRN 再生面霜 30ml',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 1200,
-              subtotal: 1200,
-              imageUrl: 'https://lh3.googleusercontent.com/d/12W2xDzdjswinnDbm63xlD3wrkQ_oYJ58',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261008160658829',
-              productId: 'J2610080008',
-              productName: '日本🇯🇵 HORINISHI 金之堀西萬能調味粉 白松露鹽味 100g',
-              spec: '單一規格',
-              quantity: 2,
-              unitPrice: 480,
-              subtotal: 960,
-              imageUrl: 'https://lh3.googleusercontent.com/d/16nfI7ylFUuDlhRWku-9AzmonEmCB799l',
-              status: 'success'
-            }
-          ]
-        },
-        {
-          coCode: 'CO261025213000623',
-          userId: 'U265a3d51ac022078e59b6d4f560cbeb9',
-          name: '施惠敏',
-          phone: '0976918422',
-          lineName: '小敏 (施惠敏)',
-          store: '🏪 7-ELEVEN 超商純取貨 ｜ 7-11 新北平門市',
-          storeAddr: '7-11 新北平門市',
-          deliveryInfo: '[7-11 超商純取貨] 新北平',
-          last5: '',
-          trackingCode: 'G93106492153',
-          payStatus: '待付款',
-          shippingStatus: '已完成結帳',
-          shippingFee: 0,
-          total: 340,
-          items: [
-            {
-              orderId: 'OD261008112906291',
-              productId: 'J2610070010',
-              productName: '日本🇯🇵 樂敦製藥 Pansiron SP 胃腸藥 錠狀30錠',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 340,
-              subtotal: 340,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1Yxy8X543xB7dCkT3EF1_qRH8WrGNyUXR',
-              status: 'success'
-            }
-          ]
-        },
-        {
-          coCode: 'CO261025231642776',
-          userId: 'Ucff25b728475df350d301c046229fe53',
-          name: '卓建谷',
-          phone: '0978756820',
-          lineName: 'Ling Ling🍯 (卓建谷)',
-          store: '🏪 全家 超商取貨付款 ｜ 學甲安得富店',
-          storeAddr: '學甲安得富店',
-          deliveryInfo: '[全家 超商取貨付款] 學甲安得富店',
-          last5: '',
-          trackingCode: '16352890462',
-          payStatus: '貨到付款待出貨',
-          shippingStatus: '已完成結帳',
-          shippingFee: 35,
-          total: 1735,
-          items: [
-            {
-              orderId: 'OD261006141739463',
-              productId: 'J2610020006',
-              productName: '日本🇯🇵境內版 武田合利他命EX PLUS 270錠',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 1500,
-              subtotal: 1500,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1VIcgkfgpp0ExbOgmxevzXGr5GhETmvZ_',
-              status: 'success'
-            },
-            {
-              orderId: 'OD261008114917928',
-              productId: 'J2610070013',
-              productName: '日本🇯🇵 Kurakon鹽部長 北海道鹽漬昆布 130g 大容量',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 200,
-              subtotal: 200,
-              imageUrl: 'https://lh3.googleusercontent.com/d/1Skvca59BN-DB0negJqqgbklTb0MxTbU8',
-              status: 'success'
-            }
-          ]
-        }
-      ];
+      // 2. 整理已完成結帳出貨包裹清單 (Station 4) - 僅由 GAS API 讀取真實試算表包裹（嚴禁硬編碼任何顧客個資）
+      if (!Array.isArray(station3Parcels)) {
+        station3Parcels = [];
       }
 
       // 3. 更新四大按鈕 Badge
@@ -11965,8 +11733,11 @@
         }
 
         const safeCoCode = escapeHtml(p.coCode);
+        const isArchiveOnly = (p.hasValidItem === false && !p.hasCancelledItem) || (Number(p.total) === 0 && (String(p.payStatus || '').includes('免付款') || (p.items || []).every(it => it.status === 'out_of_stock')));
         const quickActionBtn = isPickupDone
-          ? `<button type="button" class="btn-quick-restore" onclick="event.stopPropagation(); restoreParcelToPending('${safeCoCode}')" title="還原回待出貨/待取貨清單">↩️ 還原</button>`
+          ? (isArchiveOnly
+            ? `<span style="font-size:11px; color:#94a3b8; font-weight:600;">已歸檔</span>`
+            : `<button type="button" class="btn-quick-restore" onclick="event.stopPropagation(); restoreParcelToPending('${safeCoCode}')" title="還原回待出貨/待取貨清單">↩️ 還原</button>`)
           : `<button type="button" class="btn-quick-pickup" onclick="event.stopPropagation(); markParcelCompletedPickup('${safeCoCode}')" title="標記為已取貨並點掉歸檔">點掉結案 ✓</button>`;
 
         return `
@@ -12192,20 +11963,28 @@
                     (matchedProd.imageUrls && safeGetProductImageUrl(matchedProd.imageUrls[0])) ||
                     safeGetProductImageUrl(it.imageUrl) ||
                     'https://images.unsplash.com/photo-1544441893-675973e31985?w=120&auto=format&fit=crop&q=80';
-          const unitPrice = it.unitPrice || 0;
-          const qty = it.quantity || 1;
-          const subtotal = it.subtotal || (unitPrice * qty);
+          const isOutOfStock = it.status === 'out_of_stock' || it.status === 'cancelled';
+          const unitPrice = Number(it.unitPrice) || 0;
+          const qty = Number(it.quantity) || 1;
+          const subtotal = (it.subtotal !== undefined && it.subtotal !== null)
+            ? Number(it.subtotal)
+            : (isOutOfStock ? 0 : (unitPrice * qty));
+          const safeProdName = typeof escapeHtml === 'function' ? escapeHtml(it.productName || '') : String(it.productName || '');
+          const safeSpec = typeof escapeHtml === 'function' ? escapeHtml(it.spec || '單一規格') : String(it.spec || '單一規格');
+          const outBadge = it.status === 'cancelled'
+            ? ' <span style="background:#fee2e2; color:#dc2626; font-size:11px; padding:1px 6px; border-radius:4px; font-weight:700;">已取消</span>'
+            : (it.status === 'out_of_stock' ? ' <span style="background:#fee2e2; color:#dc2626; font-size:11px; padding:1px 6px; border-radius:4px; font-weight:700;">缺貨免付</span>' : '');
 
           return `
-            <tr>
+            <tr${isOutOfStock ? ' style="opacity:0.65; background:#fef2f2;"' : ''}>
               <td style="padding: 10px 12px;">
-                <img src="${img}" style="width: 52px; height: 52px; border-radius: 6px; object-fit: cover; border: 1px solid #cbd5e1; cursor: pointer;" onclick="zoomImage(this.src, this.alt)" alt="${(it.productName || '').replace(/"/g, '&quot;')}" title="點擊放大商品圖片">
+                <img src="${img}" style="width: 52px; height: 52px; border-radius: 6px; object-fit: cover; border: 1px solid #cbd5e1; cursor: pointer;" onclick="zoomImage(this.src, this.alt)" alt="${safeProdName.replace(/"/g, '&quot;')}" title="點擊放大商品圖片">
               </td>
-              <td style="padding: 10px 12px;"><strong>${it.productName}</strong></td>
-              <td style="padding: 10px 12px;"><span style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">${it.spec || '單一規格'}</span></td>
-              <td style="padding: 10px 12px;"><strong style="color: #047857; font-size: 14px;">x ${qty}</strong></td>
+              <td style="padding: 10px 12px;"><strong>${safeProdName}</strong>${outBadge}</td>
+              <td style="padding: 10px 12px;"><span style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">${safeSpec}</span></td>
+              <td style="padding: 10px 12px;"><strong style="color: ${isOutOfStock ? '#94a3b8' : '#047857'}; font-size: 14px;">x ${qty}</strong></td>
               <td style="padding: 10px 12px;">NT$ ${unitPrice.toLocaleString()}</td>
-              <td style="padding: 10px 12px; text-align: right; font-weight: 700;">NT$ ${subtotal.toLocaleString()}</td>
+              <td style="padding: 10px 12px; text-align: right; font-weight: 700;${isOutOfStock ? ' color:#dc2626;' : ''}">NT$ ${subtotal.toLocaleString()}</td>
             </tr>
           `;
         }).join('');
@@ -12214,13 +11993,14 @@
         const shipFeeText = isCOD 
           ? `🚚 超商取貨付款物流運費 (${p.store ? p.store.substring(0, 15) : '全家'})` 
           : `🚚 超商純取貨物流運費 (${p.store ? p.store.substring(0, 15) : '7-11'})`;
+        const displayParcelFee = (p.shippingFee !== undefined && p.shippingFee !== null) ? Number(p.shippingFee) : (isCOD ? 35 : 60);
 
         rowsHtml += `
           <tr style="background: #fafafa; border-top: 1px dashed #cbd5e1;">
             <td colspan="3" style="padding: 10px 12px; color: #64748b; font-size: 12.5px;">${shipFeeText}</td>
             <td style="padding: 10px 12px; font-size: 12.5px; color: #64748b;">1 件包裹</td>
-            <td style="padding: 10px 12px; font-size: 12.5px; color: #64748b;">NT$ ${p.shippingFee || (isCOD ? 35 : 60)}</td>
-            <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: #64748b;">NT$ ${p.shippingFee || (isCOD ? 35 : 60)}</td>
+            <td style="padding: 10px 12px; font-size: 12.5px; color: #64748b;">NT$ ${displayParcelFee.toLocaleString()}</td>
+            <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: #64748b;">NT$ ${displayParcelFee.toLocaleString()}</td>
           </tr>
         `;
         prodRows.innerHTML = rowsHtml;
@@ -12228,6 +12008,7 @@
 
       // 切換按鈕狀態（待出貨/待取貨 vs 已完成取貨歸檔）
       const isPickupDone = p.isCompleted || p.shippingStatus === '已完成取貨';
+      const isArchiveOnly = (p.hasValidItem === false && !p.hasCancelledItem) || (Number(p.total) === 0 && (String(p.payStatus || '').includes('免付款') || (p.items || []).every(it => it.status === 'out_of_stock')));
       const btnShip = document.getElementById('btnActionShip');
       const btnMarkPickup = document.getElementById('btnMarkPickupComplete');
       const btnRestore = document.getElementById('btnRestorePickup');
@@ -12237,7 +12018,7 @@
         btnShip.innerText = isCOD ? '📦 確認出貨 (取貨付款)' : '📦 確認出貨 (純取件)';
       }
       if (btnMarkPickup) btnMarkPickup.style.display = isPickupDone ? 'none' : 'inline-block';
-      if (btnRestore) btnRestore.style.display = isPickupDone ? 'inline-block' : 'none';
+      if (btnRestore) btnRestore.style.display = (isPickupDone && !isArchiveOnly) ? 'inline-block' : 'none';
     }
 
     function toggleDemandDrawer(drawerId, btnId) {
@@ -12486,67 +12267,133 @@
 
     function previewCustomerShippedOrder() {
       const p = station3Parcels.find(x => x.coCode === currentActiveParcelCode) || station3Parcels[0];
+      if (!p) {
+        showToast('⚠️ 目前無可預覽之包裹資料');
+        return;
+      }
       const trackingInput = document.getElementById('inputTrackingCode');
-      const trackingCode = (trackingInput && trackingInput.value.trim()) ? trackingInput.value.trim() : '98273615243';
-      const userId = p ? p.userId : 'Ub22df295e9a98eb46e873534e8123285';
-      const buyerName = p ? p.name : '趙珮瑜';
-      const activeCode = p ? p.coCode : 'CO2610051104';
+      const trackingCode = (trackingInput && trackingInput.value.trim()) ? trackingInput.value.trim() : (p.trackingCode || '');
+      const userId = p.userId || '';
+      const buyerName = p.name || '';
+      const activeCode = p.coCode || '';
 
-      const url = `my-orders.html?uid=${encodeURIComponent(userId)}&name=${encodeURIComponent(buyerName)}&preview=1&state=shipped&co=${encodeURIComponent(activeCode)}&track=${encodeURIComponent(trackingCode)}&v=${APP_VER}`;
+      const envPart = _envParam ? `&env=${encodeURIComponent(_envParam)}` : '';
+      const url = `my-orders.html?uid=${encodeURIComponent(userId)}&name=${encodeURIComponent(buyerName)}&preview=1&state=shipped&co=${encodeURIComponent(activeCode)}&track=${encodeURIComponent(trackingCode)}${envPart}&v=${APP_VER}`;
       window.open(url, '_blank');
     }
 
-    function confirmShippingAction() {
+    async function confirmShippingAction() {
       const p = station3Parcels.find(x => x.coCode === currentActiveParcelCode) || station3Parcels[0];
       const trackingInput = document.getElementById('inputTrackingCode');
       const trackingCode = (trackingInput && trackingInput.value.trim()) ? trackingInput.value.trim() : (p ? p.trackingCode : '98273615243');
-      if (p) {
-        p.trackingCode = trackingCode;
-        p.shippingStatus = '已完成出貨';
-        syncParcelStatusToGAS(p.coCode, '已完成出貨', trackingCode, p.userId);
+      if (!p) return;
+      if (p._syncInFlight) {
+        showToast('⏳ 此包裹狀態正在同步中，請稍候再操作...');
+        return;
       }
-      showToast(`🚚 出貨成功！單號【${trackingCode}】已回寫試算表第 21 欄，狀態更新為【已完成出貨】！`);
+      const prevTracking = p.trackingCode;
+      const prevStatus = p.shippingStatus;
+      p._syncInFlight = true;
+      p.trackingCode = trackingCode;
+      p.shippingStatus = '已完成出貨';
       renderStation3Parcels();
+      try {
+        const ok = await syncParcelStatusToGAS(p.coCode, '已完成出貨', trackingCode, p.userId);
+        if (ok) {
+          showToast(`🚚 出貨成功！單號【${trackingCode}】已回寫試算表第 21 欄，狀態更新為【已完成出貨】！`);
+        } else {
+          p.trackingCode = prevTracking;
+          p.shippingStatus = prevStatus;
+          renderStation3Parcels();
+        }
+      } finally {
+        p._syncInFlight = false;
+      }
     }
 
     // ✅ 賣家點掉完成取貨訂單（自動歸檔至「📁 已取貨歸檔」）
-    function markParcelCompletedPickup(coCode) {
+    async function markParcelCompletedPickup(coCode) {
       const targetCode = coCode || currentActiveParcelCode;
       const p = station3Parcels.find(x => x.coCode === targetCode);
       if (!p) return;
+      const isArchiveOnly = (p.hasValidItem === false && !p.hasCancelledItem) || (Number(p.total) === 0 && (String(p.payStatus || '').includes('免付款') || (p.items || []).every(it => it.status === 'out_of_stock')));
+      if (isArchiveOnly) {
+        showToast('此筆為純缺貨 0 元歸檔紀錄，不可還原為待取貨包裹！');
+        return;
+      }
+      if (p._syncInFlight) {
+        showToast('⏳ 此包裹狀態正在同步中，請稍候再操作...');
+        return;
+      }
 
       if (!confirm(`確定要將買家【${p.name}】的結帳包裹【${p.coCode}】標記為「已完成取貨」並從待取貨清單中點掉嗎？`)) {
         return;
       }
 
+      const prevStatus = p.shippingStatus;
+      const prevCompleted = p.isCompleted;
+      p._syncInFlight = true;
       p.shippingStatus = '已完成取貨';
       p.isCompleted = true;
-      syncParcelStatusToGAS(p.coCode, '已完成取貨', p.trackingCode || '', p.userId);
-      showToast(`🎉 結帳單【${p.coCode}】已標記為【已完成取貨】並歸檔！`);
       renderStation3Parcels();
+      try {
+        const ok = await syncParcelStatusToGAS(p.coCode, '已完成取貨', p.trackingCode || '', p.userId);
+        if (ok) {
+          showToast(`🎉 結帳單【${p.coCode}】已標記為【已完成取貨】並歸檔！`);
+        } else {
+          p.shippingStatus = prevStatus;
+          p.isCompleted = prevCompleted;
+          renderStation3Parcels();
+        }
+      } finally {
+        p._syncInFlight = false;
+      }
     }
 
     // ↩️ 撤回已完成取貨（還原回「⏳ 待取貨/待出貨」清單）
-    function restoreParcelToPending(coCode) {
+    async function restoreParcelToPending(coCode) {
       const targetCode = coCode || currentActiveParcelCode;
       const p = station3Parcels.find(x => x.coCode === targetCode);
       if (!p) return;
+      const isArchiveOnly = (p.hasValidItem === false && !p.hasCancelledItem) || (Number(p.total) === 0 && (String(p.payStatus || '').includes('免付款') || (p.items || []).every(it => it.status === 'out_of_stock')));
+      if (isArchiveOnly) {
+        showToast('此筆為純缺貨 0 元歸檔紀錄，不可還原為待取貨包裹！');
+        return;
+      }
+      if (p._syncInFlight) {
+        showToast('⏳ 此包裹狀態正在同步中，請稍候再操作...');
+        return;
+      }
 
       if (!confirm(`確定要將結帳包裹【${p.coCode}】還原為「待取貨」狀態嗎？`)) {
         return;
       }
 
+      const prevStatus = p.shippingStatus;
+      const prevCompleted = p.isCompleted;
+      p._syncInFlight = true;
       p.shippingStatus = p.trackingCode ? '已完成出貨' : '已完成結帳';
       p.isCompleted = false;
-      syncParcelStatusToGAS(p.coCode, p.shippingStatus, p.trackingCode || '', p.userId);
-      showToast(`↩️ 結帳單【${p.coCode}】已成功還原回待取貨清單！`);
       renderStation3Parcels();
+      try {
+        const ok = await syncParcelStatusToGAS(p.coCode, p.shippingStatus, p.trackingCode || '', p.userId);
+        if (ok) {
+          showToast(`↩️ 結帳單【${p.coCode}】已成功還原回待取貨清單！`);
+        } else {
+          p.shippingStatus = prevStatus;
+          p.isCompleted = prevCompleted;
+          renderStation3Parcels();
+        }
+      } finally {
+        p._syncInFlight = false;
+      }
     }
 
     // 🔄 異步將包裹狀態更新寫回 Google 試算表第 19 欄 (採購/出貨狀態) 與第 21 欄 (寄件單號)
     async function syncParcelStatusToGAS(checkoutId, status, trackingCode, userId) {
       const adminId = currentAdminUserId || '';
-      let syncSucceeded = false;
+      let lastErrorMessage = '';
+      let isAuthExpired = false;
 
       // 統一採用 POST 請求傳遞憑證，避免 GET URL 暴露 adminToken
       try {
@@ -12554,6 +12401,7 @@
           action: 'updateParcelStatus',
           adminUserId: adminId,
           adminToken: currentAdminToken,
+          idToken: getAdminIdToken(),
           data: {
             checkoutId: checkoutId,
             status: status,
@@ -12565,41 +12413,53 @@
           body: JSON.stringify(payload)
         });
         const json = await res.json().catch(() => null);
-        if (json && json.success) {
-          syncSucceeded = true;
+        if (json && json.success === true) {
           console.log(`✅ [POST] Google 試算表狀態同步完成: ${checkoutId} -> ${status}`);
           showToast(`☁️ 試算表第 19 欄已同步更新為【${status}】！`);
-          return;
+          return true;
+        }
+        if (json && json.authExpired) isAuthExpired = true;
+        if (json && json.message) lastErrorMessage = json.message;
+        const isUnsupportedAction = !json || (json.message && (json.message.includes('未知的') || json.message.includes('不支援') || json.message.includes('Unknown action')));
+        if (isUnsupportedAction && !isAuthExpired && status === '已完成取貨' && userId) {
+          try {
+            const fallbackRes = await fetch(CONFIG.GAS_API_URL, {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'confirmReceived',
+                adminUserId: adminId,
+                adminToken: currentAdminToken,
+                idToken: getAdminIdToken(),
+                userId: userId,
+                data: {
+                  userId: userId,
+                  checkoutId: checkoutId
+                }
+              })
+            });
+            const fallbackJson = await fallbackRes.json().catch(() => null);
+            if (fallbackJson && fallbackJson.success === true) {
+              console.log(`✅ [向下相容 confirmReceived] 已通知現有線上 GAS 更新試算表第 19 欄為完成取貨: ${checkoutId}`);
+              showToast(`🎉 訂單【${checkoutId}】已完成取貨並送出雲端同步！`);
+              return true;
+            }
+            if (fallbackJson && fallbackJson.authExpired) isAuthExpired = true;
+            if (fallbackJson && fallbackJson.message) lastErrorMessage = fallbackJson.message;
+          } catch (fallbackErr) {
+            console.warn('向下相容 confirmReceived 失敗:', fallbackErr);
+          }
         }
       } catch (e) {
         console.warn('POST 同步管道嘗試中:', e);
+        lastErrorMessage = e && e.message ? e.message : '網路連線異常';
       }
 
-      // 3. 【向下相容：若為「已完成取貨」，呼叫現有線上舊版 Apps Script 就支援的 confirmReceived】
-      if (status === '已完成取貨' && userId) {
-        try {
-          await fetch(CONFIG.GAS_API_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-              action: 'confirmReceived',
-              adminUserId: adminId,
-              adminToken: currentAdminToken,
-              userId: userId,
-              data: {
-                userId: userId,
-                checkoutId: checkoutId
-              }
-            })
-          });
-          console.log(`✅ [向下相容 confirmReceived] 已通知現有線上 GAS 更新試算表第 19 欄為完成取貨: ${checkoutId}`);
-          showToast(`🎉 訂單【${checkoutId}】已完成取貨並送出雲端同步！`);
-          syncSucceeded = true;
-        } catch (e) { }
+      if (isAuthExpired) {
+        alert('⚠️ 管理員 LINE 驗證已逾期，請重新整理頁面完成登入後再操作！');
+      } else {
+        alert(`❌ 雲端試算表同步失敗，已還原包裹【${checkoutId}】狀態。\n原因：${lastErrorMessage || '伺服器未回傳成功狀態'}`);
       }
-
-      if (!syncSucceeded) {
-        console.info('💡 本地介面已即時點掉歸檔。若 Google 試算表尚未同步，請至 Apps Script 部署最新 Code.gs 版本！');
-      }
+      return false;
     }
 
     function zoomImage(src, title) {

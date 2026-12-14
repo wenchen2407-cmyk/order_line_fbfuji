@@ -102,7 +102,7 @@
 
   function isTestGasEnvironment() {
     const state = resolveGasEnvironmentState();
-    return Boolean(state.isTest || state.mismatch);
+    return Boolean(state.isTest && !state.mismatch);
   }
 
   // 🔐 管理員安全通行碼一律只從 Google 試算表【系統設定】ADMIN_API_KEY 欄位讀取，程式碼中不再內建任何預設值。
@@ -158,16 +158,46 @@
   }
 
 /**
-  * 檢查傳入之 LINE User ID 與安全通行碼 (adminToken) 是否具備管理者權限
-  * 雙重防護機制：
-  * 1. LINE User ID 必須符合常數白名單或試算表【系統設定】中的 ADMIN_LINE_UIDS。
-  * 2. 同時必須傳送正確的安全通行碼 (adminToken)，與試算表【系統設定】中的 ADMIN_API_KEY 相符。
-  * 徹底杜絕單憑明文 LINE UID 就能偽造請求取得個資之重大資安漏洞！
+  * 檢查傳入之 LINE User ID、安全通行碼 (adminToken) 與 LINE ID Token 是否具備管理者權限
+  * 防護機制：
+  * 1. 正式環境強制驗證 LINE idToken，其 sub 必須與 userId 一致且位於 ADMIN_LINE_UIDS 白名單。
+  * 2. 安全通行碼 (adminToken) 必須與 ScriptProperties / 【系統設定】中的 ADMIN_API_KEY 相符。
+  * 3. 連續失敗 5 次即透過 LockService + CacheService 鎖定 10 分鐘，防範暴力破解。
   */
-  function checkIsAdmin(userId, adminToken) {
+  function checkIsAdmin(userId, adminToken, idToken, preVerifiedSub) {
     if (!userId) return false;
+    const envState = resolveGasEnvironmentState();
+    if (envState.mismatch) {
+      console.warn('⚠️ GAS 執行環境 mismatch，已依 Fail-Closed 原則拒絕管理操作。');
+      return false;
+    }
     const uid = String(userId).trim();
     const token = String(adminToken || '').trim();
+    const rawIdToken = String(idToken || '').trim();
+    const cachedSub = String(preVerifiedSub || '').trim();
+    const isProdEnv = envState.isProd;
+
+    // 正式環境強制驗證 LINE idToken（可重用外層已驗證之 preVerifiedSub，避免重複呼叫 LINE API）
+    if (isProdEnv) {
+      const verifiedSub = cachedSub || (rawIdToken ? verifyLineIdToken(rawIdToken) : '');
+      if (!verifiedSub || verifiedSub !== uid) return false;
+    } else if (cachedSub || rawIdToken) {
+      const verifiedSub = cachedSub || verifyLineIdToken(rawIdToken);
+      if (!verifiedSub || verifiedSub !== uid) return false;
+    }
+
+    // 檢查是否處於 PIN 暴力破解冷卻鎖定中
+    const safeUidKey = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'unknown';
+    const failCacheKey = 'admin_pin_fail_' + safeUidKey;
+    const lockCacheKey = 'admin_pin_lock_' + safeUidKey;
+    let cache = null;
+    try {
+      cache = CacheService.getScriptCache();
+      if (cache && cache.get(lockCacheKey)) {
+        console.warn('⚠️ 管理員驗證冷卻鎖定中，已拒絕請求。');
+        return false;
+      }
+    } catch (e) { }
 
     let isUidWhitelisted = DEFAULT_ADMIN_LINE_UIDS.includes(uid);
     let expectedToken = '';
@@ -200,21 +230,68 @@
       console.warn('檢查試算表管理者白名單或安全通行碼失敗:', err);
     }
 
+    // ScriptProperties 優先覆蓋 ADMIN_API_KEY
+    try {
+      const propKey = PropertiesService.getScriptProperties().getProperty('ADMIN_API_KEY');
+      if (propKey && String(propKey).trim()) {
+        expectedToken = String(propKey).trim();
+      }
+    } catch (e) { }
+
     // 1. UID 必須在白名單內
     if (!isUidWhitelisted) return false;
 
     // 2. 通行碼未設定、過短或為已公開之弱密碼 → 一律拒絕
     if (!expectedToken || expectedToken.length < MIN_ADMIN_API_KEY_LENGTH || WEAK_ADMIN_API_KEYS.includes(expectedToken)) {
-      console.warn('⚠️ 【系統設定】ADMIN_API_KEY 未設定或強度不足，已拒絕所有管理操作。');
+      console.warn('⚠️ ADMIN_API_KEY 未設定或強度不足，已拒絕所有管理操作。');
       return false;
     }
 
     // 3. 雙重驗證：安全通行碼 (Token) 必須正確
     if (token && token === expectedToken) {
+      try {
+        if (cache) cache.remove(failCacheKey);
+      } catch (e) { }
       return true;
     }
 
+    // 記錄失敗次數（搭配 LockService 避免併發競爭）
+    try {
+      if (cache) {
+        const lock = LockService.getScriptLock();
+        let locked = false;
+        try {
+          lock.waitLock(3000);
+          locked = true;
+          const prev = Number(cache.get(failCacheKey) || 0);
+          const next = prev + 1;
+          if (next >= 5) {
+            cache.put(lockCacheKey, '1', 600);
+            cache.remove(failCacheKey);
+          } else {
+            cache.put(failCacheKey, String(next), 600);
+          }
+        } finally {
+          if (locked) lock.releaseLock();
+        }
+      }
+    } catch (e) { }
+
     return false;
+  }
+
+/**
+  * 防範 Google 試算表公式注入 (Formula Injection)
+  * 若外部輸入字串以 =, +, -, @, \t, \r 開頭，強制加上單引號前綴
+  */
+  function sanitizeSheetCell(val) {
+    if (val === null || val === undefined) return '';
+    const s = String(val);
+    if (!s) return '';
+    if (/^[=+\-@\t\r]/.test(s)) {
+      return "'" + s;
+    }
+    return s;
   }
 
 /**

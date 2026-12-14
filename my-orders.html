@@ -617,8 +617,11 @@
           </a>
         </div>
 
-        <div style="font-size: 12.5px; color: #78350f; line-height: 1.6; margin-bottom: 12px;">
+        <div style="font-size: 12.5px; color: #78350f; line-height: 1.6; margin-bottom: 8px;">
           完成轉帳付款後，請點擊下方【💰 匯款/付款回報】填寫轉帳時間與帳號末五碼，待小幫手確認完成後將盡快為您安排出貨！
+        </div>
+        <div style="font-size: 12.5px; color: #92400e; font-weight: 700; margin-bottom: 10px;">
+          💰 本批先匯款應付總額：<b id="pendingPaymentAmountText" style="font-family:'Outfit',sans-serif; color:#b45309; font-size:15px;">NT$ 0</b>
         </div>
 
         <!-- 點擊超連結展開的賣家收款帳戶資訊區塊 -->
@@ -635,24 +638,24 @@
           <!-- 方式 1: 中國信託 -->
           <div
             style="background: #f8fafc; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #e2e8f0;">
-            <div style="font-weight: 700; color: #0284c7; font-size: 13px; margin-bottom: 4px;">💳 中國信託銀行轉帳</div>
+            <div style="font-weight: 700; color: #0284c7; font-size: 13px; margin-bottom: 4px;">💳 銀行轉帳匯款</div>
             <div style="font-size: 12px; color: #334155; line-height: 1.5;">
-              銀行：<b id="pendingBankNameDisplay">822 中國信託商業銀行</b> ｜ 分行：<b>板新分行 (0417)</b><br>
-              戶名：<b id="pendingBankHolderDisplay">陳O雯</b>
+              銀行：<b id="pendingBankNameDisplay">載入中...</b><br>
+              戶名：<b id="pendingBankHolderDisplay">載入中...</b>
             </div>
             <div class="bank-account-num" style="margin-top: 6px;">
-              <span id="pendingBankAccountDisplay">4175-402-49273</span>
+              <span id="pendingBankAccountDisplay">請登入後查看</span>
               <div style="display: flex; gap: 6px;">
                 <button type="button" class="btn-copy-acc"
-                  onclick="copyPaymentAccount('pendingBankAccountDisplay', '中國信託')">📋 複製帳號</button>
-                <button type="button" onclick="togglePendingCtbcQr()"
+                  onclick="copyPaymentAccount('pendingBankAccountDisplay', systemSettings.BANK_NAME || '銀行轉帳')">📋 複製帳號</button>
+                <button type="button" id="btnPendingCtbcQr" onclick="togglePendingCtbcQr()"
                   style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer;">📱
                   QR Code</button>
               </div>
             </div>
             <div id="pendingCtbcQrBox"
               style="display: none; text-align: center; padding: 12px; background: #fff; border-radius: 8px; border: 1px dashed #cbd5e1; margin-top: 8px;">
-              <img src="assets/ctbc-qrcode.jpg?v=20261118_v1" alt="中國信託 TWQR Code"
+              <img src="assets/ctbc-qrcode.jpg?v=20261118_v1" alt="銀行轉帳 QR Code"
                 style="width: 180px; height: 180px; max-width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; padding: 6px; border: 1px solid #e2e8f0;">
               <div style="font-size: 11.5px; color: #475569; margin-top: 6px; font-weight: 600;">開啟銀行 APP 掃描 QR Code 轉帳
                 (支援 TWQR 跨機構轉帳)</div>
@@ -664,14 +667,14 @@
             style="background: #f8fafc; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #e2e8f0;">
             <div style="font-weight: 700; color: #16a34a; font-size: 13px; margin-bottom: 4px;">🟢 LINE Pay 好友轉帳</div>
             <div style="font-size: 12px; color: #334155; line-height: 1.5; margin-bottom: 6px;">
-              收款對象：<b id="pendingLinepayHolderDisplay">粉絲團小編兼職小小幫手</b><br>
+              收款對象：<b id="pendingLinepayHolderDisplay">載入中...</b><br>
               <span style="color: #64748b; font-size: 11px;">請先將小編加為 LINE 好友，再直接於 LINE 聊天室中 Pay (轉帳) 給小編！</span>
             </div>
             <div style="display: flex; gap: 8px; margin-bottom: 6px;">
-              <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" rel="noopener noreferrer" id="pendingLinepayFriendLink"
+              <a href="#" target="_blank" rel="noopener noreferrer" id="pendingLinepayFriendLink"
                 style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #06c755; color: #fff; text-decoration: none; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 12px;">💬
                 點此前往加 LINE 好友</a>
-              <button type="button" onclick="togglePendingLinePayQr()"
+              <button type="button" id="btnPendingLinePayQr" onclick="togglePendingLinePayQr()"
                 style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 11px; cursor: pointer;">📱
                 QR Code</button>
             </div>
@@ -688,15 +691,15 @@
           <div style="background: #f8fafc; border-radius: 8px; padding: 10px 12px; border: 1px solid #e2e8f0;">
             <div style="font-weight: 700; color: #dc2626; font-size: 13px; margin-bottom: 4px;">🔴 街口支付 (JKOPAY)</div>
             <div style="font-size: 12px; color: #334155; line-height: 1.5; margin-bottom: 6px;">
-              收款對象：<b id="pendingJkoHolderDisplay">Wen Wen Chen</b> ｜ 街口代碼：<b>396</b><br>
+              收款對象：<b id="pendingJkoHolderDisplay">載入中...</b> ｜ 街口代碼：<b>396</b><br>
               <span style="color: #64748b; font-size: 11px;">請先加街口好友，再進行轉帳（亦支援 TWQR 跨機構轉帳）！</span>
             </div>
             <div class="bank-account-num" style="margin-top: 6px;">
-              <span id="pendingJkoAccountDisplay">900459491</span>
+              <span id="pendingJkoAccountDisplay">請登入後查看</span>
               <div style="display: flex; gap: 6px;">
                 <button type="button" class="btn-copy-acc"
                   onclick="copyPaymentAccount('pendingJkoAccountDisplay', '街口')">📋 複製帳號</button>
-                <button type="button" onclick="togglePendingJkoQr()"
+                <button type="button" id="btnPendingJkoQr" onclick="togglePendingJkoQr()"
                   style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer;">📱
                   QR Code</button>
               </div>
@@ -737,6 +740,9 @@
         <div style="font-size: 12.5px; color: #166534; margin-top: 6px; line-height: 1.6;">
           已收到結帳完成通知！小幫手將盡快為您安排出貨，寄出後將在此顯示包裹查詢編號，屆時請留意取件通知簡訊至指定門市取貨付款！
         </div>
+        <div style="font-size: 12.5px; color: #166534; font-weight: 700; margin-top: 8px;">
+          💰 貨到付款應付總額：<b id="codPendingAmountText" style="font-family:'Outfit',sans-serif; color:#15803d; font-size:15px;">NT$ 0</b>
+        </div>
       </div>
 
       <!-- A-4. 包裹即時配送動態卡片 (已完成出貨時呈現) -->
@@ -751,6 +757,12 @@
           <div style="display: flex; align-items: baseline;">
             <span style="flex-shrink: 0;">📍 門市/地址：</span><b id="trackDeliveryAddressText"
               style="color: #1e293b; word-break: break-all;">7-11松山門市 (門市店號: 123456)</b>
+          </div>
+          <div id="shippedParcelSelectorRow" style="display: none; align-items: center; gap: 8px; margin-bottom: 4px;">
+            <span style="font-size:12px; font-weight:700; color:#475569; white-space:nowrap;">📦 切換配送中包裹：</span>
+            <select id="shippedParcelSelector" onchange="selectDisplayedShippedParcel(this.value)"
+              style="flex:1; min-width:0; padding:6px 10px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; font-size:13px; font-weight:700; color:#1e293b;">
+            </select>
           </div>
           <div style="display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap;">
             <span>📦 包裹查詢編號：</span><span class="tracking-code" id="trackCodeDisplay"
@@ -989,7 +1001,7 @@
             <div class="ship-name">⑤ 郵局純寄件 (需先匯款)</div>
             <div style="font-size:11px; color:#64748b;">包裹投遞指定地點或郵政信箱</div>
           </div>
-          <div class="ship-fee">NT$ 80</div>
+          <div class="ship-fee" id="fee_POST_PREPAID">NT$ 80</div>
         </div>
 
         <div class="shipping-option" id="opt_POST_COD" onclick="selectShipping('POST_COD', 130, false)">
@@ -997,7 +1009,7 @@
             <div class="ship-name">⑥ 郵局貨到付款</div>
             <div style="font-size:11px; color:#64748b;">郵差送達現場收款</div>
           </div>
-          <div class="ship-fee">NT$ 130</div>
+          <div class="ship-fee" id="fee_POST_COD">NT$ 130</div>
         </div>
 
         <div class="shipping-option" id="opt_BLACKCAT_PREPAID" onclick="selectShipping('BLACKCAT_PREPAID', 100, true)">
@@ -1005,7 +1017,7 @@
             <div class="ship-name">⑦ 黑貓宅配到府 (需先匯款)</div>
             <div style="font-size:11px; color:#64748b;">送到指定地點或超商，配送時間約1~2天(不包含假日)</div>
           </div>
-          <div class="ship-fee">NT$ 100</div>
+          <div class="ship-fee" id="fee_BLACKCAT_PREPAID">NT$ 100</div>
         </div>
       </div>
 
@@ -1033,18 +1045,18 @@
         <div
           style="background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 8px; border: 1px solid #e2e8f0;">
           <div style="font-weight: 700; color: #0284c7; font-size: 13.5px; margin-bottom: 6px;">
-            💳 中國信託銀行轉帳
+            💳 銀行轉帳匯款
           </div>
           <div style="font-size: 12px; color: #334155; line-height: 1.6; margin-bottom: 8px;">
-            銀行：<b id="bankNameDisplay">822 中國信託商業銀行</b> ｜ 分行：<b>板新分行 (0417)</b><br>
-            戶名：<b id="bankHolderDisplay">陳O雯</b>
+            銀行：<b id="bankNameDisplay">載入中...</b><br>
+            戶名：<b id="bankHolderDisplay">載入中...</b>
           </div>
           <div class="bank-account-num" style="margin-top: 6px;">
-            <span id="bankAccountDisplay">4175-402-49273</span>
+            <span id="bankAccountDisplay">請登入後查看</span>
             <div style="display: flex; gap: 6px;">
-              <button type="button" class="btn-copy-acc" onclick="copyPaymentAccount('bankAccountDisplay', '中國信託')">📋
+              <button type="button" class="btn-copy-acc" onclick="copyPaymentAccount('bankAccountDisplay', systemSettings.BANK_NAME || '銀行轉帳')">📋
                 複製帳號</button>
-              <button type="button" onclick="toggleCtbcQr()"
+              <button type="button" id="btnCtbcQr" onclick="toggleCtbcQr()"
                 style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer;">
                 📱 QR Code
               </button>
@@ -1054,7 +1066,7 @@
           <!-- 中信 QR Code 展開展示區塊 -->
           <div id="ctbcQrBox"
             style="display: none; text-align: center; padding: 14px 12px; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1; margin-top: 8px;">
-            <img src="assets/ctbc-qrcode.jpg?v=20261118_v1" alt="中國信託 TWQR Code"
+            <img src="assets/ctbc-qrcode.jpg?v=20261118_v1" alt="銀行轉帳 QR Code"
               style="width: 200px; height: 200px; max-width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; background: #fff; padding: 6px; border: 1px solid #e2e8f0;">
             <div style="font-size: 11.5px; color: #475569; margin-top: 8px; font-weight: 600;">開啟銀行 APP 掃描 QR Code 轉帳
               (支援 TWQR 跨機構轉帳)</div>
@@ -1068,17 +1080,17 @@
             🟢 LINE Pay 好友轉帳
           </div>
           <div style="font-size: 12px; color: #334155; line-height: 1.6; margin-bottom: 8px;">
-            收款對象：<b id="linepayHolderDisplay" style="color: #0f172a;">粉絲團小編兼職小小幫手</b><br>
+            收款對象：<b id="linepayHolderDisplay" style="color: #0f172a;">載入中...</b><br>
             <span style="color: #64748b; font-size: 11.5px;">請先將小編加為 LINE 好友，再直接於 LINE 聊天室中 Pay (轉帳) 給小編！</span>
           </div>
 
           <!-- 動作按鈕：加好友連結與 QR Code 預覽 -->
           <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-            <a href="https://line.me/ti/p/IUqKCB7dRU" target="_blank" rel="noopener noreferrer" id="linepayFriendLink"
+            <a href="#" target="_blank" rel="noopener noreferrer" id="linepayFriendLink"
               style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #06c755; color: #fff; text-decoration: none; padding: 9px 10px; border-radius: 8px; font-weight: 700; font-size: 12.5px; box-shadow: 0 2px 6px rgba(6, 199, 85, 0.2);">
               💬 點此前往加 LINE 好友
             </a>
-            <button type="button" onclick="toggleLinePayQr()"
+            <button type="button" id="btnLinePayQr" onclick="toggleLinePayQr()"
               style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 9px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;">
               📱 QR Code
             </button>
@@ -1089,8 +1101,7 @@
             style="display: none; text-align: center; padding: 14px 12px; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1; margin-top: 8px;">
             <img src="assets/linepay-qrcode.jpg?v=20261118_v1" alt="LINE 好友 QR Code"
               style="width: 200px; height: 200px; max-width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; background: #fff; padding: 6px; border: 1px solid #e2e8f0;">
-            <div style="font-size: 11.5px; color: #475569; margin-top: 8px; font-weight: 600;">掃描上方 QR Code
-              加入【粉絲團小編兼職小小幫手】好友</div>
+            <div style="font-size: 11.5px; color: #475569; margin-top: 8px; font-weight: 600;">掃描上方 QR Code 加入賣家 LINE 好友</div>
           </div>
         </div>
 
@@ -1101,16 +1112,16 @@
             🔴 街口支付 (JKOPAY)
           </div>
           <div style="font-size: 12px; color: #334155; line-height: 1.6; margin-bottom: 8px;">
-            收款對象：<b id="jkoHolderDisplay" style="color: #0f172a;">Wen Wen Chen</b> ｜ 街口代碼：<b>396</b><br>
+            收款對象：<b id="jkoHolderDisplay" style="color: #0f172a;">載入中...</b> ｜ 街口代碼：<b>396</b><br>
             <span style="color: #64748b; font-size: 11.5px;">請先加街口好友，再進行轉帳（亦支援 TWQR 跨機構掃碼轉帳）！</span>
           </div>
 
           <div class="bank-account-num" style="margin-top: 6px;">
-            <span id="jkoAccountDisplay">900459491</span>
+            <span id="jkoAccountDisplay">請登入後查看</span>
             <div style="display: flex; gap: 6px;">
               <button type="button" class="btn-copy-acc" onclick="copyPaymentAccount('jkoAccountDisplay', '街口')">📋
                 複製帳號</button>
-              <button type="button" onclick="toggleJkoQr()"
+              <button type="button" id="btnJkoQr" onclick="toggleJkoQr()"
                 style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer;">
                 📱 QR Code
               </button>
@@ -1188,7 +1199,7 @@
         <label class="form-label">轉入到 *</label>
         <select id="reportPayMethodSelect" class="form-input" style="background:#fff;">
           <option value="">請選擇</option>
-          <option value="中國信託帳號">中國信託帳號</option>
+          <option value="銀行轉帳">銀行轉帳</option>
           <option value="LinePay">LinePay</option>
           <option value="街口支付">街口支付</option>
         </select>
@@ -1229,25 +1240,38 @@
       window.location.protocol === 'file:' ||
       !window.location.hostname;
 
-    // 支援網址參數 ?env=prod 或 ?env=test 強制指定環境，預設本機連測試庫、線上連正式庫
-    const _envParam = (new URLSearchParams(window.location.search)).get('env');
-    const USE_TEST_ENV = _envParam ? (_envParam === 'test') : IS_LOCAL_DEV;
-
-    const APP_VER = '20261202_v1';
-    const CONFIG = {
-      APP_VER: APP_VER,
-      LIFF_ID: '2011732923-rcjz7Igd',
-      GAS_API_URL: USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL,
-      IS_TEST_ENV: USE_TEST_ENV
-    };
-
     const urlParams = new URLSearchParams(window.location.search);
+    const _outerEnv = urlParams.get('env') || '';
+    let _stateEnv = '';
     if (urlParams.has('liff.state')) {
-      const stateRaw = decodeURIComponent(urlParams.get('liff.state') || '');
-      const stateParams = new URLSearchParams(stateRaw.startsWith('?') ? stateRaw : ('?' + stateRaw));
+      const stateRawOrig = urlParams.get('liff.state') || '';
+      let stateRaw = stateRawOrig;
+      try { stateRaw = decodeURIComponent(stateRawOrig); } catch (decErr) { }
+      const qIdx = stateRaw.indexOf('?');
+      const stateQuery = qIdx !== -1 ? stateRaw.slice(qIdx) : (stateRaw.startsWith('?') ? stateRaw : ('?' + stateRaw));
+      const stateParams = new URLSearchParams(stateQuery);
+      _stateEnv = stateParams.get('env') || '';
       for (const [k, v] of stateParams.entries()) {
         if (!urlParams.has(k)) urlParams.set(k, v);
       }
+    }
+
+    // 僅限本機開發環境允許連線測試機；線上正式網域若誤帶 ?env=test（含 liff.state 包裝）則明確阻斷連線，防止誤寫正式機
+    const _envParam = urlParams.get('env');
+    const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
+    const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
+
+    const APP_VER = '20261213_v1';
+    const CONFIG = {
+      APP_VER: APP_VER,
+      LIFF_ID: '2011732923-rcjz7Igd',
+      GAS_API_URL: IS_BLOCKED_HOSTED_TEST ? '' : (USE_TEST_ENV ? TEST_GAS_URL : PROD_GAS_URL),
+      IS_TEST_ENV: USE_TEST_ENV
+    };
+    if (IS_BLOCKED_HOSTED_TEST) {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.innerHTML = '<div style="max-width:480px;margin:60px auto;padding:24px;text-align:center;font-family:sans-serif;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,0.08);"><div style="font-size:40px;margin-bottom:12px;">⛔</div><h2 style="margin:0 0 8px;color:#dc2626;">禁止於正式網域使用測試參數</h2><p style="color:#475569;font-size:14px;line-height:1.6;">線上正式網域禁止使用 <code>?env=test</code> 參數，請移除該參數或改用本機開發環境連線測試機。</p></div>';
+      });
     }
     let currentUserId = '';
     let currentIdToken = '';
@@ -1263,25 +1287,38 @@
     let customerProfile = {};
     let systemSettings = {
       STORE_NAME: 'W.W.連線代購',
-      ORDER_DEADLINE: '2026/10/05 23:59',
+      ORDER_DEADLINE: '',
       ALLOW_CHECKOUT: 'NO',
       FREE_SHIPPING_THRESHOLD: '3000',
       SHIP_FEE_711_COD: '38',
       SHIP_FEE_FAMI_COD: '35',
-      BANK_NAME: '822 中國信託商業銀行',
-      BANK_ACCOUNT_HOLDER: '陳O雯',
-      BANK_ACCOUNT: '4175-402-49273',
-      LINEPAY_NAME: '粉絲團小編兼職小小幫手',
-      LINEPAY_ACCOUNT: 'https://line.me/ti/p/IUqKCB7dRU',
-      JKOPAY_NAME: 'Wen Wen Chen',
-      JKOPAY_ACCOUNT: '900459491'
+      BANK_NAME: '',
+      BANK_ACCOUNT_HOLDER: '',
+      BANK_ACCOUNT: '',
+      LINEPAY_NAME: '',
+      LINEPAY_ACCOUNT: '',
+      JKOPAY_NAME: '',
+      JKOPAY_ACCOUNT: ''
     };
 
     let selectedShipMethod = '711_PREPAID';
     let selectedShipFee = 0;
     let selectedIsPrepay = true;
     let successfulGoodsTotal = 0;
+    let currentCheckedOutGoodsTotal = 0;
+    let currentPrepayPayableTotal = 0;
+    let currentPrepayCheckoutIds = [];
+    let currentPrepayOrderIds = [];
+    let currentPrepayTargetPairs = [];
+    let reportModalTargets = null;
+    let currentCodPayableTotal = 0;
+    let currentCodAwaitingShipTotal = 0;
+    let currentShippedParcelTotal = null;
+    let currentShippedParcelKey = '';
+    let currentShippedCheckoutId = '';
+    let currentShippedOrderId = '';
     let currentShippingFee = 0;
+    let currentOutstandingShippingFee = 0;
     let currentCheckoutMethodName = '';
 
     // 物流方式標準對照表
@@ -1386,6 +1423,7 @@
     }
 
     window.onload = () => {
+      if (IS_BLOCKED_HOSTED_TEST) return;
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('clear') === '1') {
         try {
@@ -1398,18 +1436,18 @@
         currentUserId = urlParams.get('uid');
       }
       if (urlParams.get('name')) {
-        currentUserName = decodeURIComponent(urlParams.get('name'));
+        currentUserName = urlParams.get('name');
         const nameElem = document.getElementById('displayUserName');
         if (nameElem && currentUserName) nameElem.textContent = currentUserName;
       }
       if (urlParams.get('avatar')) {
-        currentUserAvatar = decodeURIComponent(urlParams.get('avatar'));
+        currentUserAvatar = urlParams.get('avatar');
         const avatarElem = document.getElementById('userAvatar');
         if (avatarElem && currentUserAvatar) avatarElem.src = currentUserAvatar;
       }
 
-      // 0. 瞬間快取還原 (非清除模式下，0 毫秒極速呈現上次訂單與身分)
-      if (urlParams.get('clear') !== '1') {
+      // 0. 瞬間快取還原（僅限測試環境預先還原；正式環境與本機 ?env=prod 須待 initLiff() 驗證通過後再由 fetchUserData 載入）
+      if (USE_TEST_ENV && urlParams.get('clear') !== '1') {
         restoreInstantOrdersCache();
       }
 
@@ -1459,18 +1497,25 @@
         const gasUrl = (typeof CONFIG !== 'undefined' && CONFIG.GAS_API_URL) ? CONFIG.GAS_API_URL : '';
         if (!gasUrl || gasUrl.includes('YOUR_GAS')) return;
 
-        const uid = (currentUserId && currentUserId !== 'TEST_USER_999') ? currentUserId : (urlParams.get('uid') || '');
-        const uname = (currentUserName && currentUserName !== '訪客') ? currentUserName : (urlParams.get('name') || '');
+        const uid = (currentUserId && currentUserId !== 'TEST_USER_999') ? currentUserId : '';
+        const uname = (currentUserName && currentUserName !== '訪客') ? currentUserName : '';
+        let visitorId = sessionStorage.getItem('pv_visitor_id');
+        if (!visitorId) {
+          visitorId = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          sessionStorage.setItem('pv_visitor_id', visitorId);
+        }
         const deviceType = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone/iOS' : /Android/i.test(navigator.userAgent) ? 'Android' : /Macintosh/i.test(navigator.userAgent) ? 'Mac (電腦)' : /Windows/i.test(navigator.userAgent) ? 'Windows (電腦)' : '行動/電腦裝置';
 
         const payload = {
           action: 'recordPageView',
+          idToken: currentIdToken || '',
           data: {
             page: pageKey || '?action=orders',
             title: pageTitle || '📦 買家查單連結入口 (?action=orders)',
             productId: productId || '-',
             userId: uid,
             userName: uname,
+            visitorId: visitorId,
             device: deviceType
           }
         };
@@ -1533,6 +1578,22 @@
       }
     }
 
+    function reauthenticateLiff() {
+      if (typeof liff !== 'undefined' && typeof liff.isInClient === 'function' && liff.isInClient()) {
+        const recoveryParams = new URLSearchParams();
+        recoveryParams.set('action', 'orders');
+        ['uid', 'name', 'preview', 'co', 'track', 'state', 'checkout', 'clear', 'v'].forEach((k) => {
+          const val = urlParams.get(k);
+          if (val !== null && val !== '') recoveryParams.set(k, val);
+        });
+        window.location.replace(`https://liff.line.me/${CONFIG.LIFF_ID}?${recoveryParams.toString()}`);
+        return;
+      }
+      if (typeof liff !== 'undefined' && typeof liff.login === 'function') {
+        liff.login({ redirectUri: window.location.href });
+      }
+    }
+
     async function initLiff() {
       if (!CONFIG.LIFF_ID || CONFIG.LIFF_ID.includes('YOUR_LIFF')) return;
       try {
@@ -1542,19 +1603,58 @@
         const hasAdminSession = Boolean(sessionStorage.getItem('line_order_admin_token'));
 
         if (!liff.isLoggedIn()) {
-          if (isLocal && explicitUid) {
+          if (USE_TEST_ENV && explicitUid) {
             currentUserId = explicitUid;
-          } else if (!isLocal && urlParams.get('demo') !== '1') {
+          } else if (!USE_TEST_ENV || !isLocal) {
             // 🔐 強制 LINE 登入驗證：禁止未登入使用者僅憑 ?uid= 越權查詢他人訂單 (IDOR 防護)
-            liff.login({ redirectUri: window.location.href });
+            reauthenticateLiff();
             return;
           }
         } else {
           const profile = await liff.getProfile();
           currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
-          const canPreviewOther = Boolean(explicitUid && explicitUid !== profile.userId && hasAdminSession);
+          if (!USE_TEST_ENV && !currentIdToken) {
+            console.warn('⚠️ LINE 已登入但未取得有效的 idToken');
+            let retried = false;
+            try { retried = Boolean(sessionStorage.getItem('liff_idtoken_retry_once')); } catch (e) {}
+            if (!retried) {
+              try { sessionStorage.setItem('liff_idtoken_retry_once', '1'); } catch (e) {}
+              reauthenticateLiff();
+              return;
+            }
+            try {
+            sessionStorage.removeItem('liff_idtoken_retry_once');
+            sessionStorage.removeItem('liff_auth_fail_retry');
+          } catch (e) {}
+            pendingOrders = [];
+            completedOrders = [];
+            customerProfile = {};
+            renderOrdersView();
+            alert('⚠️ 無法取得 LINE 身分驗證憑證 (ID Token)，請重新登入後再試。');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            if (loadingOverlay) loadingOverlay.style.display = 'none';
+            return;
+          }
+          try {
+            sessionStorage.removeItem('liff_idtoken_retry_once');
+            sessionStorage.removeItem('liff_auth_fail_retry');
+          } catch (e) {}
+          const isPreviewMode = urlParams.get('preview') === '1';
+          const canPreviewCustomer = Boolean(hasAdminSession && isPreviewMode);
 
-          if (!canPreviewOther) {
+          if (isPreviewMode && !canPreviewCustomer) {
+            pendingOrders = [];
+            completedOrders = [];
+            customerProfile = {};
+            isAuthorizedAdminPreview = false;
+            renderOrdersView();
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            if (loadingOverlay) loadingOverlay.style.display = 'none';
+            alert('🔒 管理員預覽權限未就緒或工作階段已逾期，請回到管理後台完成登入與 PIN 驗證後再開啟預覽！');
+            return;
+          }
+
+          if (!canPreviewCustomer) {
             const prevId = currentUserId;
             currentUserId = profile.userId;
             currentUserName = profile.displayName || currentUserName;
@@ -1577,20 +1677,21 @@
               localStorage.setItem('liff_user_profile', profStr);
             } catch (e) { }
 
-            if (prevId !== currentUserId) {
+            if (prevId !== currentUserId || currentIdToken) {
               fetchUserData();
             }
           } else {
-            // 🔐 僅限具備管理員會話憑證者進入管理員預覽模式
-            currentUserId = explicitUid;
+            // 🔐 僅限具備管理員會話憑證者進入管理員預覽模式（含預覽自己或他人訂單）
+            const targetPreviewUid = explicitUid || profile.userId;
+            currentUserId = targetPreviewUid;
             isAuthorizedAdminPreview = true;
             if (urlParams.get('name')) {
-              currentUserName = decodeURIComponent(urlParams.get('name'));
+              currentUserName = urlParams.get('name');
               const nameElem = document.getElementById('displayUserName');
               if (nameElem && currentUserName) nameElem.textContent = currentUserName;
             }
-            console.log('🛡️ 管理員預覽顧客訂單模式：', explicitUid, '登入者身分：', profile.userId);
-            showAdminPreviewBanner(currentUserName || explicitUid, explicitUid);
+            console.log('🛡️ 管理員預覽顧客訂單模式：', targetPreviewUid, '登入者身分：', profile.userId);
+            showAdminPreviewBanner(currentUserName || targetPreviewUid, targetPreviewUid);
             fetchUserData();
           }
 
@@ -1601,10 +1702,27 @@
         }
       } catch (e) {
         console.warn('LIFF 初始化略過或子頁面非 Endpoint:', e);
-        // 🌟 核心自癒防護：若在線上環境打開且完全無法取得 UID (非 Endpoint 導致失敗)，自動透過官方 LIFF 中繼取回身分
-        if (!currentUserId && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && urlParams.get('demo') !== '1') {
-          window.location.replace(`https://liff.line.me/${CONFIG.LIFF_ID}?action=orders`);
-          return;
+        // 🌟 核心自癒防護：線上環境只要未取得有效 idToken，一律清除記憶體中可能殘留的快取訂單並導向官方 LIFF 驗證
+        if (!IS_LOCAL_DEV && !currentIdToken) {
+          pendingOrders = [];
+          completedOrders = [];
+          customerProfile = {};
+          renderOrdersView();
+          let authRetried = false;
+          try { authRetried = Boolean(sessionStorage.getItem('liff_auth_fail_retry')); } catch (err) {}
+          if (!authRetried) {
+            try { sessionStorage.setItem('liff_auth_fail_retry', '1'); } catch (err) {}
+            const recoveryParams = new URLSearchParams();
+            recoveryParams.set('action', 'orders');
+            ['uid', 'name', 'preview', 'co', 'track', 'state', 'checkout', 'clear', 'v'].forEach((k) => {
+              const val = urlParams.get(k);
+              if (val !== null && val !== '') recoveryParams.set(k, val);
+            });
+            window.location.replace(`https://liff.line.me/${CONFIG.LIFF_ID}?${recoveryParams.toString()}`);
+            return;
+          }
+          try { sessionStorage.removeItem('liff_auth_fail_retry'); } catch (err) {}
+          alert('⚠️ LINE 身分驗證失敗，無法顯示訂單資料，請重新開啟頁面再試。');
         }
       }
     }
@@ -1621,350 +1739,25 @@
     }
 
     // 取得使用者資料
+    let fetchUserDataSeq = 0;
     async function fetchUserData() {
-      const urlParams = new URLSearchParams(window.location.search);
+      const myFetchSeq = ++fetchUserDataSeq;
       const isPreviewMode = urlParams.get('preview') === '1';
       const explicitUid = urlParams.get('uid');
-      if (explicitUid && currentUserId !== explicitUid) {
+      if (explicitUid && (isAuthorizedAdminPreview || (IS_LOCAL_DEV && !currentUserId))) {
         currentUserId = explicitUid;
       }
 
-      // 🌟 管理員預覽模式優先：依指定的顧客 UID、單號或 state=shipped 還原真實明細（不被 generic demo 覆蓋，並隱藏情境切換列）
+      // 管理員預覽模式：隱藏情境切換列，直接由後方授權 API 讀取真實資料（本機測試環境支援已驗證之本機管理員工作階段）
       if (isPreviewMode) {
         const switcher = document.getElementById('demoScenarioSwitcher');
         if (switcher) switcher.style.display = 'none';
-
-        if (explicitUid === 'U1001') {
-          // 趙珮瑜 (站點 3: 待通知結帳)
-          currentUserName = currentUserName || '趙珮瑜';
-          pendingOrders = [
-            {
-              orderId: 'OD20261114001',
-              orderDate: '2026/11/14 10:30',
-              productId: 'P101',
-              productName: '日系透膚涼感防曬罩衫',
-              spec: '經典白/F',
-              quantity: 2,
-              unitPrice: 390,
-              subtotal: 780,
-              recipientName: '趙珮瑜',
-              phone: '0925564080',
-              shippingFee: 0,
-              totalAmount: 780,
-              deliveryAddress: '[待出貨結帳填寫]',
-              paymentStatus: '未結帳',
-              shippingStatus: '採購成功',
-              checkoutId: ''
-            },
-            {
-              orderId: 'OD20261114002',
-              orderDate: '2026/11/14 10:35',
-              productId: 'P102',
-              productName: '植萃保濕水潤護手霜 50ml',
-              spec: '單一規格',
-              quantity: 2,
-              unitPrice: 355,
-              subtotal: 710,
-              recipientName: '趙珮瑜',
-              phone: '0925564080',
-              shippingFee: 0,
-              totalAmount: 710,
-              deliveryAddress: '[待出貨結帳填寫]',
-              paymentStatus: '未結帳',
-              shippingStatus: '採購成功',
-              checkoutId: ''
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
-        } else if (explicitUid === 'U1002') {
-          // 徐偉萍 (站點 3: 待通知結帳)
-          currentUserName = currentUserName || '徐偉萍';
-          pendingOrders = [
-            {
-              orderId: 'OD20261114003',
-              orderDate: '2026/11/14 11:15',
-              productId: 'P103',
-              productName: '森林系刺繡純棉手帕組 (3入)',
-              spec: '森林綠',
-              quantity: 1,
-              unitPrice: 890,
-              subtotal: 890,
-              recipientName: '徐偉萍',
-              phone: '0966916243',
-              shippingFee: 0,
-              totalAmount: 890,
-              deliveryAddress: '[待出貨結帳填寫]',
-              paymentStatus: '未結帳',
-              shippingStatus: '採購成功',
-              checkoutId: ''
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
-        } else if (explicitUid === 'U093941519e020e132fd537bea8ccd4a0' || urlParams.get('co') === 'CO261109120110244' || (currentUserName && currentUserName.includes('湯先生')) || (urlParams.get('name') && urlParams.get('name').includes('湯'))) {
-          // 湯先生 (Google 試算表真實已結帳包裹)
-          currentUserName = '湯先生';
-          const trackCode = urlParams.get('track') || '';
-          const coCode = urlParams.get('co') || 'CO261109120110244';
-          pendingOrders = [
-            {
-              orderId: 'OD261108124142515',
-              orderDate: '2026/11/08 12:41',
-              productId: 'J2611070002',
-              productName: '日本🇯🇵 無印良品 MUJI 即溶茶粉 透明水瓶專用 茶包 南非國寶茶',
-              spec: '單一規格',
-              quantity: 20,
-              unitPrice: 155,
-              subtotal: 3100,
-              recipientName: '湯先生',
-              phone: '0913078056',
-              shippingFee: 0,
-              totalAmount: 3100,
-              deliveryAddress: '[全家 超商純取貨] 全家竹北聯發店（店舖號：024610）',
-              paymentStatus: '對帳中，待出貨',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/11/09 12:01',
-              trackingNumber: trackCode,
-              lastFive: '87283',
-              note: '匯款3000元+貨到付款100元'
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
-        } else if (explicitUid === 'U42b4224d204cf51fe3da41c29e16870c' || urlParams.get('co') === 'CO261020173056773' || (currentUserName && currentUserName.includes('吳珮嵐')) || (urlParams.get('name') && urlParams.get('name').includes('吳'))) {
-          // 吳珮嵐 (Google 試算表真實已結帳包裹)
-          currentUserName = '吳珮嵐';
-          const trackCode = urlParams.get('track') || '';
-          const coCode = urlParams.get('co') || 'CO261020173056773';
-          pendingOrders = [
-            {
-              orderId: 'OD261004005248674',
-              orderDate: '2026/10/04 00:52',
-              productId: 'K2610040003',
-              productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-              spec: '抹茶拿鐵',
-              quantity: 2,
-              unitPrice: 170,
-              subtotal: 170,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 170,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            },
-            {
-              orderId: 'OD261004005356880',
-              orderDate: '2026/10/04 00:53',
-              productId: 'K2610020001',
-              productName: '韓國🇰🇷 Celimax 視黃醇精華液 A醛 0.1%精華液 15mL',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 790,
-              subtotal: 790,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 790,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            },
-            {
-              orderId: 'OD261004014644600',
-              orderDate: '2026/10/04 01:46',
-              productId: 'K2610040004',
-              productName: '韓國🇰🇷 足球員孫興慜 Antiphlamine S按摩滾輪乳液 100ml',
-              spec: '單一規格',
-              quantity: 4,
-              unitPrice: 185,
-              subtotal: 740,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 740,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            },
-            {
-              orderId: 'OD261004181825352',
-              orderDate: '2026/10/04 18:18',
-              productId: 'K2610040005',
-              productName: '韓國🇰🇷 韓國 Dr.Reju-All PDRN藍銅勝肽精華 30ml',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 980,
-              subtotal: 980,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 980,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            },
-            {
-              orderId: 'OD261005132507563',
-              orderDate: '2026/10/05 13:25',
-              productId: 'K2610050007',
-              productName: '韓國🇰🇷 Dr.Reju-All PD3 彈力 PDRN 再生面霜 30ml',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 1200,
-              subtotal: 1200,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 1200,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            },
-            {
-              orderId: 'OD261008160658829',
-              orderDate: '2026/10/08 16:06',
-              productId: 'J2610080008',
-              productName: '日本🇯🇵 HORINISHI 金之堀西萬能調味粉 白松露鹽味 100g',
-              spec: '單一規格',
-              quantity: 2,
-              unitPrice: 480,
-              subtotal: 960,
-              recipientName: '吳珮嵐',
-              phone: '0919251883',
-              shippingFee: 0,
-              totalAmount: 960,
-              deliveryAddress: '[7-11 超商純取貨] 警廣',
-              paymentStatus: '待付款',
-              shippingStatus: '已完成結帳',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/20 17:30',
-              trackingNumber: trackCode,
-              lastFive: ''
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
-        } else if (explicitUid === 'Ub22df295e9a98eb46e873534e8123285' || explicitUid === 'U1003' || urlParams.get('co') === 'CO2610051104' || urlParams.get('co') === 'CO20261114001' || (currentUserName && currentUserName.includes('趙珮瑜')) || (urlParams.get('state') === 'shipped' && (!urlParams.get('name') || urlParams.get('name').includes('趙')))) {
-          // 趙珮瑜 (站點 4: 已完成出貨配送中，對齊賣家出貨工作台真實資料)
-          currentUserName = '趙珮瑜';
-          const trackCode = urlParams.get('track') || '98273615243';
-          const coCode = urlParams.get('co') || 'CO2610051104';
-          pendingOrders = [
-            {
-              orderId: 'OD261005110439737',
-              orderDate: '2026/10/05 11:04',
-              productId: 'K2610040003',
-              productName: '韓國🇰🇷 I\'MINT 無糖木糖醇咖啡糖 三款可選',
-              spec: '抹茶拿鐵',
-              quantity: 3,
-              unitPrice: 170,
-              subtotal: 510,
-              recipientName: '趙珮瑜',
-              phone: '0925564080',
-              shippingFee: 60,
-              totalAmount: 570,
-              deliveryAddress: '[7-11 超商取貨] 7-ELEVEN 敦南門市 (店號: 982314) 台北市大安區敦化南路一段 188 號',
-              paymentStatus: '已完成付款',
-              shippingStatus: '已出貨配送中',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/05 11:15',
-              trackingNumber: trackCode,
-              lastFive: '98214'
-            },
-            {
-              orderId: 'OD261005110511336',
-              orderDate: '2026/10/05 11:05',
-              productId: 'K2610040005',
-              productName: '韓國🇰🇷 韓國 Dr.Reju-All PDRN藍銅勝肽精華 30ml',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 980,
-              subtotal: 980,
-              recipientName: '趙珮瑜',
-              phone: '0925564080',
-              shippingFee: 0,
-              totalAmount: 980,
-              deliveryAddress: '[7-11 超商取貨] 7-ELEVEN 敦南門市 (店號: 982314) 台北市大安區敦化南路一段 188 號',
-              paymentStatus: '已完成付款',
-              shippingStatus: '已出貨配送中',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/05 11:15',
-              trackingNumber: trackCode,
-              lastFive: '98214'
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
-        } else if (explicitUid === 'U022acdc062e1bf86ac37672f40ff8c1b' || explicitUid === 'U1004' || urlParams.get('co') === 'CO2610101842' || urlParams.get('co') === 'CO20261114002' || (currentUserName && currentUserName.includes('徐偉萍')) || (urlParams.get('state') === 'shipped' && urlParams.get('name') && urlParams.get('name').includes('徐'))) {
-          // 徐偉萍 (站點 4: 已完成出貨配送中，對齊賣家出貨工作台真實資料)
-          currentUserName = '徐偉萍';
-          const trackCode = urlParams.get('track') || '98273615244';
-          const coCode = urlParams.get('co') || 'CO2610101842';
-          pendingOrders = [
-            {
-              orderId: 'OD261010184212940',
-              orderDate: '2026/10/10 18:42',
-              productId: 'J2610100006',
-              productName: '日本🇯🇵 Blue Bottle Coffee藍瓶咖啡 Craft Matcha 抹茶粉 30g',
-              spec: '單一規格',
-              quantity: 1,
-              unitPrice: 890,
-              subtotal: 890,
-              recipientName: '徐偉萍',
-              phone: '0966916243',
-              shippingFee: 60,
-              totalAmount: 950,
-              deliveryAddress: '[7-11 超商取貨] 7-ELEVEN 新莊立言門市 (店號: 182741) 新北市新莊區立言街 28 號',
-              paymentStatus: '已完成付款',
-              shippingStatus: '已出貨配送中',
-              checkoutId: coCode,
-              checkoutDate: '2026/10/10 18:50',
-              trackingNumber: trackCode,
-              lastFive: '12345'
-            }
-          ];
-          completedOrders = [];
-          updateUserProfileUI();
-          renderOrdersView();
-          return;
+        if (IS_LOCAL_DEV && sessionStorage.getItem('admin_pin_verified') === '1' && sessionStorage.getItem('line_order_admin_uid') && sessionStorage.getItem('line_order_admin_token')) {
+          isAuthorizedAdminPreview = true;
         }
       }
 
-      const demoParam = urlParams.get('demo') || urlParams.get('test') || urlParams.get('state');
+      const demoParam = (USE_TEST_ENV && !isPreviewMode) ? (urlParams.get('demo') || urlParams.get('test') || urlParams.get('state')) : null;
 
       // 🌟 核心最優先：若處於 demo / 測試模式，直接載入對應情境資料，並阻斷遠端空資料覆蓋！
       if (demoParam) {
@@ -2011,22 +1804,29 @@
         return;
       }
 
-      // 0. 本地快取優先還原 (若買家剛在本地完成結帳，優先還原當前最新結帳狀態)
-      try {
-        const cached = sessionStorage.getItem(`cached_orders_${currentUserId}`);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && (parsed.pendingOrders || parsed.completedOrders)) {
-            pendingOrders = parsed.pendingOrders || [];
-            completedOrders = parsed.completedOrders || [];
-            if (parsed.customerProfile) customerProfile = parsed.customerProfile;
-            if (parsed.systemSettings) systemSettings = Object.assign(systemSettings, parsed.systemSettings);
-          }
-        }
-      } catch (e) { }
+      // 正式環境（含本機 ?env=prod）尚未取得 LINE idToken 前，禁止讀取或渲染本地快取訂單，等待 initLiff() 完成驗證後再查單
+      if (!USE_TEST_ENV && !currentIdToken) {
+        return;
+      }
 
-      updateUserProfileUI();
-      renderOrdersView();
+      // 0. 本地快取優先還原 (管理員預覽模式禁止讀取快取，須待後端授權成功後再渲染)
+      if (!isPreviewMode && !isAuthorizedAdminPreview) {
+        try {
+          const cached = sessionStorage.getItem(`cached_orders_${currentUserId}`);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && (parsed.pendingOrders || parsed.completedOrders)) {
+              pendingOrders = parsed.pendingOrders || [];
+              completedOrders = parsed.completedOrders || [];
+              if (parsed.customerProfile) customerProfile = parsed.customerProfile;
+              if (parsed.systemSettings) systemSettings = Object.assign(systemSettings, parsed.systemSettings);
+            }
+          }
+        } catch (e) { }
+
+        updateUserProfileUI();
+        renderOrdersView();
+      }
 
       try {
         const orderQueryPayload = {
@@ -2044,6 +1844,7 @@
           body: JSON.stringify(orderQueryPayload)
         });
         const json = await res.json();
+        if (myFetchSeq !== fetchUserDataSeq) return;
 
         if (json.success && json.data) {
           // 真實環境：若本地剛剛已完成結帳（有 checkoutId），而雲端取回的資料尚未包含 checkoutId 時，優先保留本地結帳狀態以防非同步延遲覆蓋
@@ -2057,11 +1858,41 @@
           }
           completedOrders = json.data.completedOrders || [];
 
+          // 若為已授權管理員預覽模式且網址帶有 co / track，僅於預覽畫面定位該結帳單並套用待確認追蹤編號
+          if (isPreviewMode && isAuthorizedAdminPreview) {
+            const previewCo = String(urlParams.get('co') || '').trim();
+            const previewTrack = String(urlParams.get('track') || '').trim();
+            const previewState = String(urlParams.get('state') || '').trim();
+            if (previewCo) {
+              const matchedCo = pendingOrders.filter(it => String(it.checkoutId || '').trim() === previewCo);
+              if (matchedCo.length > 0) {
+                pendingOrders = matchedCo.map(it => {
+                  const copy = Object.assign({}, it);
+                  const origShip = String(copy.shippingStatus || '').trim();
+                  const isOutOrCancel = origShip.includes('缺貨') || origShip.includes('斷貨') || origShip.includes('取消');
+                  if (!isOutOrCancel) {
+                    if (previewTrack) copy.trackingNumber = previewTrack;
+                    if (previewState === 'shipped') {
+                      copy.shippingStatus = '已出貨配送中';
+                      if (!copy.trackingNumber) copy.trackingNumber = '(尚未填寫追蹤單號)';
+                    }
+                  }
+                  return copy;
+                });
+              } else {
+                pendingOrders = [];
+                alert(`⚠️ 找不到指定的結帳單號「${previewCo}」（可能已歸檔或不存在），已停止顯示其他待處理訂單。`);
+              }
+            }
+          }
+
           customerProfile = json.data.customerProfile || customerProfile;
 
-          // 🌟 自動治癒：若從後端取得會員的真實姓名與電話，且非訪客，自動校準 localStorage 的會員資料
-          try {
-            if (customerProfile && customerProfile.realName && customerProfile.phone && currentUserId && !currentUserId.startsWith('GUEST_')) {
+          // 🌟 自動治癒：若從後端取得會員的真實姓名與電話，且非訪客、非管理員預覽，自動校準 localStorage 的會員資料
+          const isEffectivePreview = Boolean(isPreviewMode || isAuthorizedAdminPreview);
+          if (!isEffectivePreview) {
+            try {
+              if (customerProfile && customerProfile.realName && customerProfile.phone && currentUserId && !currentUserId.startsWith('GUEST_')) {
               const localRaw = localStorage.getItem('line_order_customer_profile');
               let localObj = {};
               if (localRaw) {
@@ -2076,34 +1907,81 @@
                 localStorage.setItem('line_order_customer_profile', JSON.stringify(localObj));
               }
             }
-          } catch (healErr) {
-            console.warn('同步顧客本地快取警告:', healErr);
+            } catch (healErr) {
+              console.warn('同步顧客本地快取警告:', healErr);
+            }
           }
           if (json.data.settings) {
-            if (!json.data.settings.BANK_ACCOUNT ||
-              json.data.settings.BANK_ACCOUNT.includes('123-4567') ||
-              json.data.settings.BANK_ACCOUNT.includes('0123-4567') ||
-              json.data.settings.BANK_ACCOUNT.includes('12345-6789')) {
-              json.data.settings.BANK_ACCOUNT = '4175-402-49273';
-            }
-            if (!json.data.settings.BANK_ACCOUNT_HOLDER || json.data.settings.BANK_ACCOUNT_HOLDER === '陳小美') {
-              json.data.settings.BANK_ACCOUNT_HOLDER = '陳O雯';
-            }
             systemSettings = Object.assign(systemSettings, json.data.settings);
           }
 
-          // 寫入訂單快取，供下次秒開
-          try {
-            sessionStorage.setItem(`cached_orders_${currentUserId}`, JSON.stringify({
-              pendingOrders: pendingOrders,
-              completedOrders: completedOrders,
-              customerProfile: customerProfile,
-              systemSettings: systemSettings
-            }));
-          } catch (e) { }
+          // 寫入訂單快取，供下次秒開（管理員預覽模式不寫入快取，避免污染）
+          if (!isEffectivePreview) {
+            try {
+              sessionStorage.setItem(`cached_orders_${currentUserId}`, JSON.stringify({
+                pendingOrders: pendingOrders,
+                completedOrders: completedOrders,
+                customerProfile: customerProfile,
+                systemSettings: systemSettings
+              }));
+            } catch (e) { }
+          }
 
+          try { sessionStorage.removeItem('liff_backend_auth_retry_once'); } catch (e) {}
           updateUserProfileUI();
           renderOrdersView();
+
+          // 若先前結帳因 LINE 憑證逾時而重新登入，僅限同一已驗證買家 UID 還原草稿並依最新商品金額重算運費
+          if (!isPreviewMode) {
+            try {
+              const draftRaw = sessionStorage.getItem('pending_checkout_draft');
+              if (draftRaw) {
+                sessionStorage.removeItem('pending_checkout_draft');
+                const draft = JSON.parse(draftRaw);
+                const currentBatchIds = getUncheckedOutItems().map(it => it.orderId).filter(Boolean);
+                const currentHasBillable = getEligibleCheckoutItems().length > 0;
+                const savedOrderIds = Array.isArray(draft && draft.orderIds) ? draft.orderIds : [];
+                const isSameBatch = savedOrderIds.length > 0 &&
+                  savedOrderIds.length === currentBatchIds.length &&
+                  savedOrderIds.every(id => currentBatchIds.includes(id)) &&
+                  Boolean(draft.expectZeroValueArchival) === !currentHasBillable;
+                if (draft && draft.userId && draft.userId === currentUserId && isSameBatch) {
+                  openCheckoutModal();
+                  if (draft.selectedShipMethod) {
+                    const cfg = getShippingMethodConfig(draft.selectedShipMethod);
+                    if (cfg) {
+                      selectShipping(draft.selectedShipMethod, cfg.fee, cfg.isPrepay);
+                    }
+                  }
+                  if (draft.name) document.getElementById('inputRecipientName').value = draft.name;
+                  if (draft.phone) document.getElementById('inputRecipientPhone').value = draft.phone;
+                  if (draft.address) document.getElementById('inputRecipientAddress').value = draft.address;
+                  if (draft.note) document.getElementById('inputOrderNote').value = draft.note;
+                }
+              }
+            } catch (draftErr) { }
+          }
+        } else if (json && json.success === false) {
+          pendingOrders = [];
+          completedOrders = [];
+          updateUserProfileUI();
+          renderOrdersView();
+          if (json.authExpired && typeof liff !== 'undefined' && !USE_TEST_ENV) {
+            let backendRetried = false;
+            try { backendRetried = Boolean(sessionStorage.getItem('liff_backend_auth_retry_once')); } catch (err) {}
+            if (!backendRetried) {
+              try { sessionStorage.setItem('liff_backend_auth_retry_once', '1'); } catch (err) {}
+              alert(json.message || 'LINE 登入憑證已逾時，將為您重新導向驗證身分');
+              reauthenticateLiff();
+              return;
+            }
+            try { sessionStorage.removeItem('liff_backend_auth_retry_once'); } catch (err) {}
+            alert('⚠️ LINE 身分憑證驗證失敗，請重新開啟頁面或稍候再試。');
+            return;
+          }
+          if (isAuthorizedAdminPreview || isPreviewMode) {
+            alert(json.message || '🔒 管理員預覽權限驗證失敗，請回到管理後台重新驗證 PIN 後再預覽！');
+          }
         }
       } catch (e) {
         console.warn('線上讀取訂單略過，維持當前資料:', e);
@@ -2415,10 +2293,24 @@
       let successfulQty = 0;
       let hasSuccessfulItems = false;
       let hasShippedItems = false;
+      window._shippedParcelsMap = new Map();
       let hasPendingPayment = false;
       let hasCodPending = false;
       let hasAuditing = false;
       let hasCheckedOutOrder = false;
+      currentCheckedOutGoodsTotal = 0;
+      currentPrepayPayableTotal = 0;
+      currentPrepayCheckoutIds = [];
+      currentPrepayOrderIds = [];
+      currentPrepayTargetPairs = [];
+      const prevSelectedShippedKey = currentShippedParcelKey || currentShippedCheckoutId;
+      currentCodPayableTotal = 0;
+      currentCodAwaitingShipTotal = 0;
+      currentShippedParcelTotal = null;
+      currentShippedParcelKey = '';
+      currentOutstandingShippingFee = 0;
+      currentShippedCheckoutId = '';
+      currentShippedOrderId = '';
       let hasPrepayCheckedOut = false;
       let shippedItemData = null;
 
@@ -2426,24 +2318,102 @@
       const checkedOutOrders = pendingOrders.filter(it => {
         const sst = String(it.shippingStatus || '').trim();
         const pst = String(it.paymentStatus || '').trim();
-        const isOut = sst.includes('缺貨') || sst.includes('斷貨') || sst.includes('取消');
-        return !isOut && (pst.includes('貨到付款') || pst.includes('待付款') || pst.includes('對帳') || sst.includes('已完成結帳') || sst.includes('出貨') || pst === '已付款');
+        const isOut = sst.includes('缺貨') || sst.includes('斷貨') || sst.includes('取消') || pst.includes('免付款');
+        return !isOut && (pst.includes('貨到付款') || pst.includes('待付款') || pst.includes('對帳') || sst.includes('已完成結帳') || sst.includes('出貨') || sst.includes('已送達') || sst === '待付款' || pst === '已付款');
       });
 
+      const getDeliveryMethodPrefix = (deliv) => {
+        const raw = String(deliv || '').trim();
+        const m = raw.match(/^\[([^\]]+)\]/);
+        return m ? m[1].trim() : raw;
+      };
+      const isCodDeliveryOrStatus = (it) => {
+        const pst = String(it.paymentStatus || '').trim();
+        const sst = String(it.shippingStatus || '').trim();
+        const methodPart = getDeliveryMethodPrefix(it.deliveryAddress);
+        return pst.includes('貨到付款') || sst.includes('貨到付款') ||
+          methodPart.includes('貨到付款') || methodPart.includes('取貨付款');
+      };
+      const isUnpaidPrepayItem = (it) => {
+        const pst = String(it.paymentStatus || '').trim();
+        const sst = String(it.shippingStatus || '').trim();
+        const isCodOrSettled = pst === '已付款' || pst.includes('對帳') || pst.includes('免付款') || isCodDeliveryOrStatus(it);
+        return !isCodOrSettled && (pst === '待付款' || (!pst && (sst === '待付款' || sst === '已完成結帳待出貨')));
+      };
+
+      const parcelMap = new Map();
       if (checkedOutOrders.length > 0) {
         hasCheckedOutOrder = true;
-        // 運費取整批已結帳訂單中記錄的最高運費（避免因列排序或第一筆為0而被歸零）
-        currentShippingFee = checkedOutOrders.reduce((max, it) => Math.max(max, Number(it.shippingFee) || 0), 0);
-
-        // 取得配送方式名稱
-        const orderWithAddr = checkedOutOrders.find(it => it.deliveryAddress && it.deliveryAddress.includes('['));
-        if (orderWithAddr) {
-          const match = orderWithAddr.deliveryAddress.match(/\[(.*?)\]/);
-          if (match && match[1]) {
-            currentCheckoutMethodName = formatDeliveryInfo(match[1]).replace(/[\[\]]/g, '');
+        checkedOutOrders.forEach((it, idx) => {
+          const coKey = String(it.checkoutId || '').trim() || ('__ORD__' + (String(it.orderId || '').trim() || idx));
+          if (!parcelMap.has(coKey)) {
+            parcelMap.set(coKey, { goodsTotal: 0, prepayUnpaidTotal: 0, codGoodsTotal: 0, codAwaitingShipGoodsTotal: 0, shippingFee: 0, isPrepayPending: false, isCodPending: false, isCodAwaitingShip: false, methodName: '' });
           }
-        }
-        if (!currentCheckoutMethodName) {
+          const grp = parcelMap.get(coKey);
+          if (!grp.methodName && it.deliveryAddress && it.deliveryAddress.includes('[')) {
+            const rawPrefix = getDeliveryMethodPrefix(it.deliveryAddress);
+            if (rawPrefix) {
+              grp.methodName = formatDeliveryInfo('[' + rawPrefix + ']').replace(/[\[\]]/g, '');
+            }
+          }
+          const itemSub = Number(it.subtotal) || 0;
+          const itemFee = Number(it.shippingFee) || 0;
+          const itemTot = Number(it.totalAmount);
+          grp.goodsTotal += itemSub;
+          grp.shippingFee = Math.max(grp.shippingFee, itemFee);
+          const pst = String(it.paymentStatus || '').trim();
+          const sst = String(it.shippingStatus || '').trim();
+          const isSettled = pst === '已付款' || pst.includes('對帳') || pst.includes('免付款');
+          const isItemShipped = (sst.includes('已完成出貨') || sst.includes('已送達') || (sst.includes('出貨') && !sst.includes('待出貨'))) && Boolean(it.trackingNumber);
+          if (isUnpaidPrepayItem(it)) {
+            grp.isPrepayPending = true;
+            grp.prepayUnpaidTotal += (Number.isFinite(itemTot) && itemTot > 0) ? itemTot : (itemSub + itemFee);
+          }
+          if (!isSettled && isCodDeliveryOrStatus(it)) {
+            grp.isCodPending = true;
+            grp.codGoodsTotal += itemSub;
+            if (!isItemShipped) {
+              grp.isCodAwaitingShip = true;
+              grp.codAwaitingShipGoodsTotal += itemSub;
+            }
+          }
+        });
+        currentCheckedOutGoodsTotal = checkedOutOrders.reduce((sum, it) => sum + (Number(it.subtotal) || 0), 0);
+        currentShippingFee = Array.from(parcelMap.values()).reduce((sum, g) => sum + g.shippingFee, 0);
+        currentOutstandingShippingFee = Array.from(parcelMap.values())
+          .filter(g => g.isPrepayPending || g.isCodPending)
+          .reduce((sum, g) => sum + g.shippingFee, 0);
+        currentPrepayCheckoutIds = Array.from(parcelMap.entries())
+          .filter(([coKey, g]) => g.isPrepayPending && coKey && !coKey.startsWith('__ORD__'))
+          .map(([coKey]) => coKey);
+        currentPrepayOrderIds = checkedOutOrders
+          .filter(it => isUnpaidPrepayItem(it) && Boolean(it.orderId))
+          .map(it => String(it.orderId).trim());
+        currentPrepayTargetPairs = checkedOutOrders
+          .filter(it => isUnpaidPrepayItem(it) && Boolean(it.orderId))
+          .map(it => ({
+            orderId: String(it.orderId).trim(),
+            checkoutId: String(it.checkoutId || '').trim()
+          }));
+        currentPrepayPayableTotal = Array.from(parcelMap.values())
+          .filter(g => g.isPrepayPending)
+          .reduce((sum, g) => sum + g.prepayUnpaidTotal, 0);
+        currentCodPayableTotal = Array.from(parcelMap.values())
+          .filter(g => g.isCodPending)
+          .reduce((sum, g) => sum + g.codGoodsTotal + g.shippingFee, 0);
+        currentCodAwaitingShipTotal = Array.from(parcelMap.values())
+          .filter(g => g.isCodAwaitingShip)
+          .reduce((sum, g) => sum + g.codAwaitingShipGoodsTotal + g.shippingFee, 0);
+
+        // 依實際納入運費計算之包裹取得配送方式名稱（多筆不同方式時顯示合併標籤）
+        const hasOutstandingParcels = (currentPrepayPayableTotal + currentCodPayableTotal) > 0;
+        const feeSourceParcels = Array.from(parcelMap.values()).filter(g => !hasOutstandingParcels || g.isPrepayPending || g.isCodPending);
+        const uniqueMethods = Array.from(new Set(feeSourceParcels.map(g => g.methodName).filter(Boolean)));
+        if (uniqueMethods.length === 1) {
+          currentCheckoutMethodName = uniqueMethods[0];
+        } else if (uniqueMethods.length > 1) {
+          currentCheckoutMethodName = `多筆包裹合併運費（${uniqueMethods.join('＋')}）`;
+        } else {
           currentCheckoutMethodName = '已選配送';
         }
       }
@@ -2453,50 +2423,127 @@
         const st = String(item.shippingStatus || '').trim();
         const paySt = String(item.paymentStatus || '').trim();
 
-        const isActuallyShipped = (st.includes('已完成出貨') || (st.includes('出貨') && !st.includes('待出貨'))) && Boolean(item.trackingNumber);
+        const isActuallyShipped = (st.includes('已完成出貨') || st.includes('已送達') || (st.includes('出貨') && !st.includes('待出貨'))) && Boolean(item.trackingNumber);
 
+        if (isUnpaidPrepayItem(item)) {
+          hasPendingPayment = true;
+          hasPrepayCheckedOut = true;
+        }
         if (isActuallyShipped) {
           hasShippedItems = true;
           shippedItemData = item;
+          if (!window._shippedParcelsMap) window._shippedParcelsMap = new Map();
+          const sCoId = String(item.checkoutId || '').trim();
+          const sOrdId = String(item.orderId || '').trim();
+          const sCoKey = sCoId || ('__ORD__' + sOrdId);
+          if (!window._shippedParcelsMap.has(sCoKey)) {
+            window._shippedParcelsMap.set(sCoKey, {
+              coKey: sCoKey,
+              checkoutId: sCoId,
+              orderId: sOrdId,
+              item: item,
+              itemsCount: 1,
+              parcelTotal: 0
+            });
+          } else {
+            window._shippedParcelsMap.get(sCoKey).itemsCount += 1;
+          }
         } else if (paySt.includes('對帳') || st.includes('對帳') || paySt.includes('待對帳') || paySt === '已回報待對帳') {
           hasAuditing = true;
-        } else if (paySt === '待付款' || st === '待付款') {
-          hasPendingPayment = true;
-          hasPrepayCheckedOut = true;
         } else if (paySt.includes('貨到付款') || st.includes('貨到付款')) {
           hasCodPending = true;
         }
       });
 
-      // 3. 頂部狀態動態提示卡 (依優先級互斥顯示唯一張提示卡)
+      // 3. 頂部狀態動態提示卡（若另有待付款包裹，亦同步顯示待付款回報卡避免回報按鈕被其他包裹遮蔽）
       if (hasShippedItems && shippedItemData) {
-        // A-4. 已出貨配送中
+        // A-4. 已出貨配送中（支援多包裹切換）
+        const shippedParcelsMap = window._shippedParcelsMap || new Map();
+        shippedParcelsMap.forEach((entry, key) => {
+          const grp = parcelMap.get(key);
+          entry.parcelTotal = grp ? (grp.goodsTotal + grp.shippingFee) : 0;
+        });
+
+        window.selectDisplayedShippedParcel = function (coKey) {
+          const map = window._shippedParcelsMap;
+          if (!map || map.size === 0) return;
+          const p = map.get(coKey) || map.values().next().value;
+          if (!p) return;
+          const sItem = p.item;
+          currentShippedParcelKey = p.coKey;
+          currentShippedCheckoutId = p.checkoutId;
+          currentShippedOrderId = p.orderId;
+          currentShippedParcelTotal = Number.isFinite(Number(p.parcelTotal)) ? Number(p.parcelTotal) : 0;
+
+          const code = sItem.trackingNumber || '86312345678';
+          document.getElementById('trackCodeDisplay').textContent = code;
+          const parsedTrack = parseDeliveryInfo(sItem.deliveryAddress || '');
+          const trackMethodElem = document.getElementById('trackShipMethodName');
+          if (trackMethodElem) trackMethodElem.textContent = parsedTrack.method;
+          const trackAddrElem = document.getElementById('trackDeliveryAddressText');
+          if (trackAddrElem) trackAddrElem.textContent = parsedTrack.address;
+          const trackBtn = document.getElementById('btnOnlineTrack');
+          if (trackBtn) trackBtn.href = getLogisticsUrl(sItem.deliveryAddress);
+
+          const isShippedCod = parsedTrack.method.includes('取貨付款') ||
+            parsedTrack.method.includes('貨到付款') ||
+            String(sItem.paymentStatus || '').includes('貨到付款');
+          const codRow = document.getElementById('trackCodAmountRow');
+          if (codRow) {
+            codRow.style.display = isShippedCod ? 'flex' : 'none';
+          }
+          const trackCodAmt = document.getElementById('trackCodAmountText');
+          if (trackCodAmt) {
+            trackCodAmt.textContent = `NT$ ${(currentShippedParcelTotal || 0).toLocaleString()}`;
+          }
+          const sCidEl = document.getElementById('shippedCheckoutIdText');
+          const sTimeEl = document.getElementById('shippedCheckoutTimeText');
+          const parcelCid = sItem.checkoutId || 'CO-已結帳';
+          const parcelTimeVal = formatCheckoutTime(sItem.checkoutDate || sItem.orderDate, parcelCid);
+          if (sCidEl) sCidEl.textContent = parcelCid;
+          if (sTimeEl) sTimeEl.textContent = `結帳時間：${parcelTimeVal}`;
+        };
+
+        const selectorRow = document.getElementById('shippedParcelSelectorRow');
+        const selectorEl = document.getElementById('shippedParcelSelector');
+        const defaultCoKey = String(shippedItemData.checkoutId || '').trim() || ('__ORD__' + String(shippedItemData.orderId || '').trim());
+        const selectedKey = (prevSelectedShippedKey && shippedParcelsMap.has(prevSelectedShippedKey))
+          ? prevSelectedShippedKey
+          : defaultCoKey;
+
+        if (selectorRow && selectorEl) {
+          if (shippedParcelsMap.size > 1) {
+            selectorEl.innerHTML = '';
+            shippedParcelsMap.forEach((p) => {
+              const opt = document.createElement('option');
+              opt.value = p.coKey;
+              const labelId = p.checkoutId || p.orderId || '包裹';
+              const trackNum = p.item.trackingNumber || '查詢中';
+              opt.textContent = `${labelId}（${p.itemsCount}件｜${trackNum}）`;
+              selectorEl.appendChild(opt);
+            });
+            selectorEl.value = selectedKey;
+            selectorRow.style.display = 'flex';
+          } else {
+            selectorRow.style.display = 'none';
+          }
+        }
+
         trackingCard.style.display = 'block';
-        if (pendingPaymentBox) pendingPaymentBox.style.display = 'none';
+        if (pendingPaymentBox) {
+          pendingPaymentBox.style.display = hasPendingPayment ? 'block' : 'none';
+          if (hasPendingPayment) updatePendingPaymentAccountsUI();
+        }
         if (codPendingBox) codPendingBox.style.display = 'none';
         if (auditingBox) auditingBox.style.display = 'none';
-        const code = shippedItemData.trackingNumber || '86312345678';
-        document.getElementById('trackCodeDisplay').textContent = code;
-        const parsedTrack = parseDeliveryInfo(shippedItemData.deliveryAddress || currentCheckoutMethodName);
-        const trackMethodElem = document.getElementById('trackShipMethodName');
-        if (trackMethodElem) trackMethodElem.textContent = parsedTrack.method;
-        const trackAddrElem = document.getElementById('trackDeliveryAddressText');
-        if (trackAddrElem) trackAddrElem.textContent = parsedTrack.address;
-        const trackBtn = document.getElementById('btnOnlineTrack');
-        if (trackBtn) trackBtn.href = getLogisticsUrl(shippedItemData.deliveryAddress);
-
-        const isShippedCod = String(shippedItemData.deliveryAddress || '').includes('取貨付款') ||
-          String(shippedItemData.deliveryAddress || '').includes('貨到付款') ||
-          String(shippedItemData.paymentStatus || '').includes('貨到付款') ||
-          (currentCheckoutMethodName && currentCheckoutMethodName.includes('貨到付款'));
-        const codRow = document.getElementById('trackCodAmountRow');
-        if (codRow) {
-          codRow.style.display = isShippedCod ? 'flex' : 'none';
-        }
+        window.selectDisplayedShippedParcel(selectedKey);
       } else if (hasAuditing) {
         // A-2. 對帳中待出貨
         if (auditingBox) auditingBox.style.display = 'block';
-        if (pendingPaymentBox) pendingPaymentBox.style.display = 'none';
+        if (pendingPaymentBox) {
+          pendingPaymentBox.style.display = hasPendingPayment ? 'block' : 'none';
+          if (hasPendingPayment) updatePendingPaymentAccountsUI();
+        }
         if (codPendingBox) codPendingBox.style.display = 'none';
         trackingCard.style.display = 'none';
       } else if (hasPendingPayment) {
@@ -2550,14 +2597,20 @@
       const csCard = document.getElementById('checkoutSummaryCard');
       const shippedInfoRow = document.getElementById('shippedOrderInfoRow');
 
+      let firstParcelTotal = 0;
       if (hasCheckedOutOrder) {
-        const firstChecked = checkedOutOrders.find(it => Boolean(it.checkoutId)) || checkedOutOrders[0] || {};
+        const firstCheckedIdx = checkedOutOrders.findIndex(it => Boolean(it.checkoutId));
+        const resolvedIdx = firstCheckedIdx >= 0 ? firstCheckedIdx : 0;
+        const firstChecked = checkedOutOrders[resolvedIdx] || {};
+        const firstCheckedKey = String(firstChecked.checkoutId || '').trim() || ('__ORD__' + (String(firstChecked.orderId || '').trim() || resolvedIdx));
+        const firstParcelGrp = parcelMap.get(firstCheckedKey);
+        firstParcelTotal = firstParcelGrp ? (firstParcelGrp.goodsTotal + firstParcelGrp.shippingFee) : 0;
         const cid = firstChecked.checkoutId || 'CO-已結帳';
         const rName = firstChecked.recipientName || customerProfile.realName || '已登記收件人';
         const rPhone = firstChecked.phone || customerProfile.phone || '-';
-        const rawDelivery = String(firstChecked.deliveryAddress || currentCheckoutMethodName || '');
+        const rawDelivery = String(firstChecked.deliveryAddress || '');
         const formattedDelivery = formatDeliveryInfo(rawDelivery);
-        let shipMethod = currentCheckoutMethodName || '';
+        let shipMethod = (firstParcelGrp && firstParcelGrp.methodName) ? firstParcelGrp.methodName : '';
         let pureAddr = formattedDelivery;
 
         const matchMethod = formattedDelivery.match(/^\[(.*?)\]\s*(.*)$/);
@@ -2582,14 +2635,10 @@
         const timeVal = formatCheckoutTime(firstChecked.checkoutDate || firstChecked.orderDate, cid);
 
         if (hasShippedItems) {
-          // 🚚 已出貨，包裹配送中！這一頁的結帳明細下方大卡移除，改為左邊單號右邊時間
+          // 🚚 已出貨，包裹配送中！單號與時間由 selectDisplayedShippedParcel 依選取包裹同步更新
           if (csCard) csCard.style.display = 'none';
           if (shippedInfoRow) {
             shippedInfoRow.style.display = 'flex';
-            const sCid = document.getElementById('shippedCheckoutIdText');
-            if (sCid) sCid.textContent = cid;
-            const sTime = document.getElementById('shippedCheckoutTimeText');
-            if (sTime) sTime.textContent = `結帳時間：${timeVal}`;
           }
         } else {
           // 其他結帳後階段：呈現包裹大卡
@@ -2621,8 +2670,7 @@
                 shipMethod.includes('賣貨便') ||
                 shipMethod.includes('好賣') ||
                 String(firstChecked.paymentStatus || '').includes('貨到付款') ||
-                String(firstChecked.deliveryAddress || '').includes('取貨付款') ||
-                hasCodPending;
+                String(firstChecked.deliveryAddress || '').includes('取貨付款');
               csTotLabel.textContent = isCodMethod ? '💰 貨到付款金額：' : '💰 匯款金額：';
             }
           }
@@ -2633,34 +2681,10 @@
       }
 
       // 2. 統計「連線登記中」的品項數量 (排除已結帳與缺貨斷貨，若有任何一件未確定商品在連線登記中，禁止結帳並提示聯繫小幫手)
-      let pendingRegisterCount = 0;
-      pendingOrders.forEach(it => {
-        const s = String(it.shippingStatus || '').trim();
-        const paySt = String(it.paymentStatus || '').trim();
-        const out = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
-        const checked = !out && (
-          Boolean(it.checkoutId) ||
-          s.includes('已完成結帳') || s.includes('出貨') || s.includes('寄出') ||
-          paySt.includes('待付款') || paySt.includes('貨到付款') || paySt.includes('對帳') || paySt === '已付款'
-        );
-        const proc = !out && !checked && (s.includes('成功') || s.includes('採買') || s.includes('通知'));
-        if (!out && !checked && !proc) {
-          pendingRegisterCount++;
-        }
-      });
+      let pendingRegisterCount = pendingOrders.filter(isItemRegistering).length;
 
       // 3. 判定是否為「純現貨訂單」或「已結單」
-      const activeUncheckedOrders = pendingOrders.filter(it => {
-        const s = String(it.shippingStatus || '').trim();
-        const paySt = String(it.paymentStatus || '').trim();
-        const out = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
-        const checked = !out && (
-          Boolean(it.checkoutId) ||
-          s.includes('已完成結帳') || s.includes('出貨') || s.includes('寄出') ||
-          paySt.includes('待付款') || paySt.includes('貨到付款') || paySt.includes('對帳') || paySt === '已付款'
-        );
-        return !out && !checked;
-      });
+      const activeUncheckedOrders = pendingOrders.filter(it => !isItemOutOrExempt(it) && !isItemAlreadyCheckedOut(it));
 
       const isAllSpotOrders = activeUncheckedOrders.length > 0 && activeUncheckedOrders.every(it => {
         const cat = String(it.supplyMode || it.category || '').trim();
@@ -2673,7 +2697,7 @@
         isCutoffExpired = true;
       }
       const isAllowCheckout = (String(systemSettings.ALLOW_CHECKOUT || '').toUpperCase() === 'YES') ||
-        urlParams.get('checkout') === '1' || urlParams.get('test') === '1' || urlParams.get('demo') === '1';
+        urlParams.get('checkout') === '1' || (IS_LOCAL_DEV && (urlParams.get('test') === '1' || urlParams.get('demo') === '1'));
 
       const isAfterCutoff = isCutoffExpired || isAllowCheckout || isAllSpotOrders;
 
@@ -2819,36 +2843,53 @@
         if (shipFeeRow) {
           shipFeeRow.style.display = 'flex';
           if (shipMethodLabel) shipMethodLabel.textContent = currentCheckoutMethodName || '已選配送';
+          const outstandingTotal = currentPrepayPayableTotal + currentCodPayableTotal;
+          const displayShippingFee = outstandingTotal > 0 ? currentOutstandingShippingFee : currentShippingFee;
           if (shipFeeText) {
-            if (currentShippingFee === 0) {
-              const isCod = currentCheckoutMethodName.includes('貨到付款') || currentCheckoutMethodName.includes('COD') || currentCheckoutMethodName.includes('賣貨便') || currentCheckoutMethodName.includes('好賣');
-              shipFeeText.textContent = isCod ? '滿$3000，免運 NT$ 0' : '取貨不付款，免運 NT$ 0';
+            if (displayShippingFee === 0) {
+              const isMixedLabel = currentCheckoutMethodName.startsWith('多筆包裹合併運費');
+              const isCod = !isMixedLabel && (currentCheckoutMethodName.includes('貨到付款') || currentCheckoutMethodName.includes('COD') || currentCheckoutMethodName.includes('賣貨便') || currentCheckoutMethodName.includes('好賣'));
+              shipFeeText.textContent = isMixedLabel ? '免運 NT$ 0' : (isCod ? '滿$3000，免運 NT$ 0' : '取貨不付款，免運 NT$ 0');
             } else {
-              shipFeeText.textContent = `NT$ ${currentShippingFee.toLocaleString()}`;
+              shipFeeText.textContent = `NT$ ${displayShippingFee.toLocaleString()}`;
             }
           }
         }
         if (totalRow) {
           totalRow.style.display = 'flex';
-          const totalPayable = successfulGoodsTotal + currentShippingFee;
+          const totalPayable = currentCheckedOutGoodsTotal + currentShippingFee;
+          const outstandingTotal = currentPrepayPayableTotal + currentCodPayableTotal;
+          const displaySummaryTotal = outstandingTotal > 0 ? outstandingTotal : totalPayable;
           if (totalLabel) {
-            totalLabel.textContent = hasPrepayCheckedOut ? '應付結帳總額 (含運費)' : '應付結帳總額 (貨到付款)';
+            if (outstandingTotal === 0) {
+              totalLabel.textContent = '已結帳總額 (含運費)';
+            } else if (currentPrepayPayableTotal > 0 && currentCodPayableTotal === 0) {
+              totalLabel.textContent = '應付結帳總額 (含運費)';
+            } else if (currentCodPayableTotal > 0 && currentPrepayPayableTotal === 0) {
+              totalLabel.textContent = '應付結帳總額 (貨到付款)';
+            } else {
+              totalLabel.textContent = '待付結帳總額 (含運費)';
+            }
           }
           if (totalText) {
-            totalText.textContent = `NT$ ${totalPayable.toLocaleString()}`;
+            totalText.textContent = `NT$ ${displaySummaryTotal.toLocaleString()}`;
           }
 
-          // 同步頂部狀態提示卡之金額
+          // 同步頂部狀態提示卡之分流金額（先匯款、貨到付款與當前已出貨包裹各自獨立計算）
           const pPayAmount = document.getElementById('pendingPaymentAmountText');
-          if (pPayAmount) pPayAmount.textContent = `NT$ ${totalPayable.toLocaleString()}`;
+          if (pPayAmount) pPayAmount.textContent = `NT$ ${currentPrepayPayableTotal.toLocaleString()}`;
           const cPendingAmount = document.getElementById('codPendingAmountText');
-          if (cPendingAmount) cPendingAmount.textContent = `NT$ ${totalPayable.toLocaleString()}`;
+          if (cPendingAmount) cPendingAmount.textContent = `NT$ ${currentCodAwaitingShipTotal.toLocaleString()}`;
 
-          // 同步本次合併結帳包裹資訊大卡之結帳應付總額
+          // 同步本次合併結帳包裹資訊大卡之單筆包裹結帳總額與當前追蹤包裹應付金額
           const csTot = document.getElementById('csTotalAmountText');
-          if (csTot) csTot.textContent = `NT$ ${totalPayable.toLocaleString()}`;
+          if (csTot) {
+            const csDisplayTotal = firstParcelTotal > 0 ? firstParcelTotal : displaySummaryTotal;
+            csTot.textContent = `NT$ ${csDisplayTotal.toLocaleString()}`;
+          }
           const trackCodAmt = document.getElementById('trackCodAmountText');
-          if (trackCodAmt) trackCodAmt.textContent = `NT$ ${totalPayable.toLocaleString()}`;
+          const trackDisplayTotal = (currentShippedParcelTotal !== null && Number.isFinite(currentShippedParcelTotal)) ? currentShippedParcelTotal : totalPayable;
+          if (trackCodAmt) trackCodAmt.textContent = `NT$ ${trackDisplayTotal.toLocaleString()}`;
 
         }
       } else {
@@ -2861,9 +2902,14 @@
         if (totalRow) totalRow.style.display = 'none';
       }
 
-      // 結帳按鈕是否點亮 (開放結帳、或全部皆為現貨商品且無連線登記品項時點亮)
-      const isAlreadyCheckedOut = hasPendingPayment || hasCodPending || hasAuditing || hasShippedItems;
-      const canCheckout = !isAlreadyCheckedOut && hasSuccessfulItems && pendingRegisterCount === 0 && (isAllowCheckout || isAllSpotOrders);
+      // 結帳按鈕是否點亮 (只要仍有尚未結帳之品項且無連線登記中品項即可進行結帳/下一批結帳，含最終純缺貨 0 元歸檔)
+      const remainingUnchecked = getAllUncheckedOutItems();
+      const isRemainingOutOnly = remainingUnchecked.length > 0 && remainingUnchecked.every((it) => {
+        const s = String(it.shippingStatus || '').trim();
+        const p = String(it.paymentStatus || '').trim();
+        return s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || p.includes('免付款');
+      });
+      const canCheckout = remainingUnchecked.length > 0 && pendingRegisterCount === 0 && (isAllowCheckout || isAllSpotOrders || isRemainingOutOnly);
 
       if (canCheckout) {
         checkoutBtn.style.display = 'block';
@@ -3037,10 +3083,18 @@
 
     // 買家點擊「✓ 已完成取貨」
     async function handleConfirmPackageReceived() {
+      if (urlParams.get('preview') === '1' || isAuthorizedAdminPreview) {
+        alert('🛡️ 目前處於「管理員預覽顧客訂單模式」，僅供檢視物流畫面，無法代顧客確認收貨！');
+        return;
+      }
       if (!confirm('是否已收到包裹？\n確認後會將本次訂購單封存至歷史訂單！')) return;
 
-      const checkedOutOrder = pendingOrders.find(it => Boolean(it.checkoutId));
-      const targetCheckoutId = checkedOutOrder ? checkedOutOrder.checkoutId : '';
+      const targetCheckoutId = currentShippedCheckoutId || '';
+      const targetOrderId = targetCheckoutId ? '' : (currentShippedOrderId || '');
+      if (!targetCheckoutId && !targetOrderId) {
+        alert('無法識別目前顯示之已出貨包裹編號，請重新整理頁面後再試！');
+        return;
+      }
 
       try {
         const liveIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
@@ -3053,6 +3107,7 @@
               userId: currentUserId,
               userName: (currentUserName && currentUserName !== '訪客') ? currentUserName : (currentUserProfile && currentUserProfile.userName) || '',
               checkoutId: targetCheckoutId,
+              orderId: targetOrderId,
               device: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone/iOS' : /Android/i.test(navigator.userAgent) ? 'Android' : /Macintosh/i.test(navigator.userAgent) ? 'Mac (電腦)' : /Windows/i.test(navigator.userAgent) ? 'Windows (電腦)' : '行動/電腦裝置'
             }
           })
@@ -3060,7 +3115,7 @@
         const confirmJson = await res.json().catch(() => null);
         if (confirmJson && confirmJson.authExpired && typeof liff !== 'undefined') {
           alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
-          liff.login({ redirectUri: window.location.href });
+          reauthenticateLiff();
           return;
         }
         if (confirmJson && !confirmJson.success) {
@@ -3073,12 +3128,22 @@
         return;
       }
 
-      // 本地模擬更新：將本次當期所有商品移入 completedOrders (嚴格保留缺貨屬性與 0 元免付款標記)
+      // 本地更新：僅將本次確認收貨包裹 (targetCheckoutId) 之商品移入 completedOrders，保留其他尚未收貨/尚未結帳品項
       if (pendingOrders.length > 0) {
         const now = new Date();
         const pad = n => String(n).padStart(2, '0');
         const nowStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const remainingPending = [];
         pendingOrders.forEach(item => {
+          const itemCo = String(item.checkoutId || '').trim();
+          const itemOid = String(item.orderId || '').trim();
+          const belongsToTarget = targetCheckoutId
+            ? (itemCo === targetCheckoutId)
+            : (Boolean(targetOrderId) && itemOid === targetOrderId);
+          if (!belongsToTarget) {
+            remainingPending.push(item);
+            return;
+          }
           const s = String(item.shippingStatus || '');
           const p = String(item.paymentStatus || '');
           const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || p.includes('免付款');
@@ -3093,7 +3158,7 @@
           item.shippedDate = nowStr;
           completedOrders.unshift(item);
         });
-        pendingOrders = [];
+        pendingOrders = remainingPending;
         try {
           sessionStorage.setItem(`cached_orders_${currentUserId}`, JSON.stringify({
             pendingOrders: pendingOrders,
@@ -3112,18 +3177,7 @@
     // 開啟結帳 Modal
     function openCheckoutModal() {
       // 結帳前置防呆檢查：排除已結帳與缺貨斷貨品項，若有任何未確認之商品處於「連線登記」，禁止進入結帳！
-      const registeringItems = pendingOrders.filter(it => {
-        const s = String(it.shippingStatus || '').trim();
-        const paySt = String(it.paymentStatus || '').trim();
-        const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
-        const isChecked = !isOut && (
-          Boolean(it.checkoutId) ||
-          s.includes('已完成結帳') || s.includes('出貨') || s.includes('寄出') ||
-          paySt.includes('待付款') || paySt.includes('貨到付款') || paySt.includes('對帳') || paySt === '已付款'
-        );
-        const isProc = !isOut && !isChecked && (s.includes('成功') || s.includes('採買') || s.includes('通知'));
-        return !isOut && !isChecked && !isProc;
-      });
+      const registeringItems = pendingOrders.filter(isItemRegistering);
 
       if (registeringItems.length > 0) {
         alert(`⚠️ 提醒您：\n\n尚有 ${registeringItems.length} 件商品未確定採購結果。\n若群組發送結帳訊息已超過 24 小時仍無法結帳，請主動聯繫 小幫手 或 W.W. 幫您確認！`);
@@ -3131,29 +3185,80 @@
       }
 
       const modal = document.getElementById('checkoutModal');
-      document.getElementById('modalGoodsSubtotalText').textContent = `NT$ ${successfulGoodsTotal.toLocaleString()}`;
+      const eligibleGoodsTotal = getEligibleCheckoutGoodsTotal();
+      document.getElementById('modalGoodsSubtotalText').textContent = `NT$ ${eligibleGoodsTotal.toLocaleString()}`;
 
-      // 預設自動帶入資料 (不另外紀錄常用寄送地址，每次依配送方式輸入)
-      document.getElementById('inputRecipientName').value = customerProfile.realName || '';
+      // 預設自動帶入資料 (不另外紀錄常用寄送地址，每次依配送方式輸入；純缺貨歸檔批次免填寄送資訊)
+      const hasBillableForModal = getEligibleCheckoutItems().length > 0;
+      document.getElementById('inputRecipientName').value = customerProfile.realName || (hasBillableForModal ? '' : '缺貨歸檔');
       document.getElementById('inputRecipientPhone').value = customerProfile.phone || '';
-      document.getElementById('inputRecipientAddress').value = '';
+      document.getElementById('inputRecipientAddress').value = hasBillableForModal ? '' : '免配送(缺貨歸檔)';
 
-      // 收款資訊帶入 (支援 3 種付款管道：中信、LINE Pay、街口)
-      document.getElementById('bankNameDisplay').textContent = systemSettings.BANK_NAME || '822 中國信託商業銀行';
-      document.getElementById('bankHolderDisplay').textContent = systemSettings.BANK_ACCOUNT_HOLDER || '陳O雯';
-      document.getElementById('bankAccountDisplay').textContent = (systemSettings.BANK_ACCOUNT || '4175-402-49273').replace(/'/g, '');
+      // 收款資訊帶入 (全部由後端試算表動態取得，不在前端硬編碼預設帳號，並排除舊版佔位測試帳號)
+      const isPlaceholderAcc = (v) => !v || ['123-4567', '0123-4567', '12345-6789', '0123-456789', '123-4567-8901', '0000-000-00000'].includes(v);
+      const rawBankAcc = String(systemSettings.BANK_ACCOUNT || '').replace(/'/g, '').trim();
+      const validBankAcc = isPlaceholderAcc(rawBankAcc) ? '' : rawBankAcc;
+      document.getElementById('bankNameDisplay').textContent = systemSettings.BANK_NAME || '尚未設定，請聯繫賣家';
+      document.getElementById('bankHolderDisplay').textContent = systemSettings.BANK_ACCOUNT_HOLDER || '尚未設定';
+      document.getElementById('bankAccountDisplay').textContent = validBankAcc || '請聯繫賣家取得帳號';
+      const bankQrUrl = String(systemSettings.BANK_QR_URL || '').trim();
+      const hasBankQr = /^https?:\/\//i.test(bankQrUrl);
+      const btnCtbcQr = document.getElementById('btnCtbcQr');
+      if (btnCtbcQr) btnCtbcQr.style.display = hasBankQr ? 'inline-block' : 'none';
+      const ctbcQrBox = document.getElementById('ctbcQrBox');
+      const ctbcQrImg = document.querySelector('#ctbcQrBox img');
+      if (hasBankQr) {
+        if (ctbcQrImg) ctbcQrImg.src = bankQrUrl;
+      } else {
+        if (ctbcQrBox) ctbcQrBox.style.display = 'none';
+        if (ctbcQrImg) ctbcQrImg.removeAttribute('src');
+      }
+      const btnCopyBank = document.querySelector('button[onclick*="bankAccountDisplay"]');
+      if (btnCopyBank) btnCopyBank.style.display = validBankAcc ? 'inline-block' : 'none';
 
-      document.getElementById('linepayHolderDisplay').textContent = systemSettings.LINEPAY_NAME || '粉絲團小編兼職小小幫手';
-      const lpLink = systemSettings.LINEPAY_ACCOUNT || 'https://line.me/ti/p/IUqKCB7dRU';
+      document.getElementById('linepayHolderDisplay').textContent = systemSettings.LINEPAY_NAME || '尚未設定';
+      const lpLink = String(systemSettings.LINEPAY_ACCOUNT || '').trim();
+      const hasValidLp = /^https?:\/\//i.test(lpLink);
       const lpLinkEl = document.getElementById('linepayFriendLink');
-      if (lpLinkEl) lpLinkEl.href = lpLink;
+      if (lpLinkEl) {
+        lpLinkEl.href = hasValidLp ? lpLink : '#';
+        lpLinkEl.style.display = hasValidLp ? 'inline-flex' : 'none';
+      }
+      const lpQrUrl = String(systemSettings.LINEPAY_QR_URL || '').trim();
+      const hasLpQr = /^https?:\/\//i.test(lpQrUrl);
+      const btnLinePayQr = document.getElementById('btnLinePayQr');
+      if (btnLinePayQr) btnLinePayQr.style.display = hasLpQr ? 'inline-block' : 'none';
+      const lpQrBox = document.getElementById('linepayQrBox');
+      const lpQrImg = document.querySelector('#linepayQrBox img');
+      if (hasLpQr) {
+        if (lpQrImg) lpQrImg.src = lpQrUrl;
+      } else {
+        if (lpQrBox) lpQrBox.style.display = 'none';
+        if (lpQrImg) lpQrImg.removeAttribute('src');
+      }
 
-      document.getElementById('jkoHolderDisplay').textContent = systemSettings.JKOPAY_NAME || 'Wen Wen Chen';
-      document.getElementById('jkoAccountDisplay').textContent = (systemSettings.JKOPAY_ACCOUNT || '900459491').replace(/'/g, '');
+      document.getElementById('jkoHolderDisplay').textContent = systemSettings.JKOPAY_NAME || '尚未設定';
+      const rawJkoAcc = String(systemSettings.JKOPAY_ACCOUNT || '').replace(/'/g, '').trim();
+      const validJkoAcc = isPlaceholderAcc(rawJkoAcc) ? '' : rawJkoAcc;
+      document.getElementById('jkoAccountDisplay').textContent = validJkoAcc || '請聯繫賣家取得帳號';
+      const jkoQrUrl = String(systemSettings.JKOPAY_QR_URL || '').trim();
+      const hasJkoQr = /^https?:\/\//i.test(jkoQrUrl);
+      const btnJkoQr = document.getElementById('btnJkoQr');
+      if (btnJkoQr) btnJkoQr.style.display = hasJkoQr ? 'inline-block' : 'none';
+      const jkoQrBox = document.getElementById('jkoQrBox');
+      const jkoQrImg = document.querySelector('#jkoQrBox img');
+      if (hasJkoQr) {
+        if (jkoQrImg) jkoQrImg.src = jkoQrUrl;
+      } else {
+        if (jkoQrBox) jkoQrBox.style.display = 'none';
+        if (jkoQrImg) jkoQrImg.removeAttribute('src');
+      }
+      const btnCopyJko = document.querySelector('button[onclick*="jkoAccountDisplay"]');
+      if (btnCopyJko) btnCopyJko.style.display = validJkoAcc ? 'inline-block' : 'none';
 
-      // 計算免運 (7-11 / 全家 貨到付款專屬：滿 3,000 免運)
+      // 計算免運 (7-11 / 全家 貨到付款專屬：滿 3,000 免運，僅以本次待結帳商品金額計算)
       const freeThreshold = Number(systemSettings.FREE_SHIPPING_THRESHOLD) || 3000;
-      const isFree = successfulGoodsTotal >= freeThreshold;
+      const isFree = eligibleGoodsTotal >= freeThreshold;
       const f711 = isFree ? 0 : (Number(systemSettings.SHIP_FEE_711_COD) || 38);
       const fFami = isFree ? 0 : (Number(systemSettings.SHIP_FEE_FAMI_COD) || 35);
 
@@ -3167,6 +3272,11 @@
         elFami.textContent = isFree ? '免運 NT$ 0' : `NT$ ${fFami}`;
         elFami.style.color = isFree ? '#16a34a' : 'inherit';
       }
+      ['POST_PREPAID', 'POST_COD', 'BLACKCAT_PREPAID'].forEach((mKey) => {
+        const el = document.getElementById(`fee_${mKey}`);
+        const cfg = getShippingMethodConfig(mKey);
+        if (el && cfg) el.textContent = `NT$ ${cfg.fee}`;
+      });
 
       // 預設選中第一個 7-11 超商純取貨 (免運費 NT$ 0)
       selectShipping('711_PREPAID', 0, true);
@@ -3178,20 +3288,92 @@
       document.getElementById('checkoutModal').classList.remove('active');
     }
 
+    const MAX_CHECKOUT_BATCH = 200;
+    function isItemOutOrExempt(item) {
+      const s = String(item.shippingStatus || '').trim();
+      const paySt = String(item.paymentStatus || '').trim();
+      return s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
+    }
+    function isItemAlreadyCheckedOut(item) {
+      const s = String(item.shippingStatus || '').trim();
+      const paySt = String(item.paymentStatus || '').trim();
+      return Boolean(item.checkoutId) ||
+        s === '待付款' || s.includes('已完成結帳') || s.includes('出貨') || s.includes('已送達') || s.includes('寄出') ||
+        paySt.includes('待付款') || paySt.includes('貨到付款') || paySt.includes('對帳') || paySt === '已付款';
+    }
+    function isItemRegistering(item) {
+      if (isItemOutOrExempt(item) || isItemAlreadyCheckedOut(item)) return false;
+      const s = String(item.shippingStatus || '').trim();
+      return !(s.includes('成功') || s.includes('採買') || s.includes('通知'));
+    }
+    function getAllUncheckedOutItems() {
+      return pendingOrders.filter(item => !isItemAlreadyCheckedOut(item));
+    }
+
+    function getUncheckedOutItems() {
+      const all = getAllUncheckedOutItems();
+      if (all.length <= MAX_CHECKOUT_BATCH) return all;
+      const billable = [];
+      const nonBillable = [];
+      all.forEach((item) => {
+        const s = String(item.shippingStatus || '').trim();
+        const paySt = String(item.paymentStatus || '').trim();
+        const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
+        if (isOut) nonBillable.push(item);
+        else billable.push(item);
+      });
+      if (billable.length === 0) return nonBillable.slice(0, MAX_CHECKOUT_BATCH);
+      // 優先將所有可計價商品集中於同一批（避免拆單多收運費或失去免運資格），剩餘空缺再補入待歸檔缺貨項目，純缺貨尾批可走 0 元歸檔路徑
+      return billable.concat(nonBillable).slice(0, MAX_CHECKOUT_BATCH);
+    }
+
+    function getEligibleCheckoutItems() {
+      return getUncheckedOutItems().filter(item => {
+        const s = String(item.shippingStatus || '').trim();
+        const paySt = String(item.paymentStatus || '').trim();
+        const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
+        return !isOut;
+      });
+    }
+
+    function getEligibleCheckoutGoodsTotal() {
+      return getEligibleCheckoutItems().reduce((sum, item) => sum + (Number(item.subtotal) || 0), 0);
+    }
+
+    function getShippingMethodConfig(methodKey) {
+      const configs = {
+        '711_PREPAID': { fee: 0, isPrepay: true },
+        'FAMI_PREPAID': { fee: 0, isPrepay: true },
+        '711_COD': { fee: Number(systemSettings.SHIP_FEE_711_COD) || 38, isPrepay: false },
+        'FAMI_COD': { fee: Number(systemSettings.SHIP_FEE_FAMI_COD) || 35, isPrepay: false },
+        'POST_PREPAID': { fee: Number(systemSettings.SHIP_FEE_POST_PREPAID) || 80, isPrepay: true },
+        'POST_COD': { fee: Number(systemSettings.SHIP_FEE_POST_COD) || 130, isPrepay: false },
+        'BLACKCAT_PREPAID': { fee: Number(systemSettings.SHIP_FEE_BLACKCAT) || 100, isPrepay: true }
+      };
+      return configs[methodKey] || null;
+    }
+
     // 切換配送方式
     function selectShipping(methodKey, fee, isPrepay) {
+      const methodCfg = getShippingMethodConfig(methodKey);
+      const baseFee = methodCfg ? methodCfg.fee : fee;
+      const effectiveIsPrepay = methodCfg ? methodCfg.isPrepay : isPrepay;
       selectedShipMethod = methodKey;
-      selectedIsPrepay = isPrepay;
+      selectedIsPrepay = effectiveIsPrepay;
 
       const freeThreshold = Number(systemSettings.FREE_SHIPPING_THRESHOLD) || 3000;
-      const isFree = successfulGoodsTotal >= freeThreshold;
+      const eligibleItemsList = getEligibleCheckoutItems();
+      const eligibleGoodsTotal = getEligibleCheckoutGoodsTotal();
+      const isFree = eligibleGoodsTotal >= freeThreshold;
 
-      if (methodKey === '711_PREPAID' || methodKey === 'FAMI_PREPAID') {
+      if (eligibleItemsList.length === 0) {
+        selectedShipFee = 0; // 純缺貨/斷貨/取消歸檔批次一律免運 NT$ 0
+      } else if (methodKey === '711_PREPAID' || methodKey === 'FAMI_PREPAID') {
         selectedShipFee = 0; // 超商純取貨不限金額一律免運
       } else if ((methodKey === '711_COD' || methodKey === 'FAMI_COD') && isFree) {
         selectedShipFee = 0; // 貨到付款滿 3,000 免運
       } else {
-        selectedShipFee = fee;
+        selectedShipFee = baseFee;
       }
 
       document.querySelectorAll('.shipping-option').forEach(el => el.classList.remove('selected'));
@@ -3217,8 +3399,8 @@
       document.getElementById('codMartNoticeBox').style.display = (methodKey === '711_COD' || methodKey === 'FAMI_COD') ? 'block' : 'none';
       document.getElementById('codPostNoticeBox').style.display = (methodKey === 'POST_COD') ? 'block' : 'none';
 
-      // 更新總金額
-      const finalTot = successfulGoodsTotal + selectedShipFee;
+      // 更新總金額（僅計本次待結帳商品金額 + 本次運費）
+      const finalTot = eligibleGoodsTotal + selectedShipFee;
       let freeFeeLabel = '取貨不付款，免運 NT$ 0';
       if (methodKey === '711_COD' || methodKey === 'FAMI_COD') {
         freeFeeLabel = '滿$3000，免運 NT$ 0';
@@ -3231,7 +3413,10 @@
     function copyPaymentAccount(elementId, labelName) {
       const el = document.getElementById(elementId);
       const acc = el ? el.textContent.trim() : '';
-      if (!acc) return;
+      if (!acc || acc === '請聯繫賣家取得帳號' || acc === '請登入後查看' || acc === '載入中...') {
+        alert('尚未取得有效收款帳號，請聯繫賣家確認');
+        return;
+      }
       navigator.clipboard.writeText(acc).then(() => {
         alert(`✓ 已成功複製 ${labelName || ''}帳號：${acc}`);
       }).catch(() => {
@@ -3240,7 +3425,7 @@
     }
 
     function copyBankAccount() {
-      copyPaymentAccount('bankAccountDisplay', '中國信託');
+      copyPaymentAccount('bankAccountDisplay', systemSettings.BANK_NAME || '銀行轉帳');
     }
 
     // 切換中國信託 TWQR Code 展開顯示
@@ -3289,76 +3474,156 @@
       if (box) box.style.display = (box.style.display === 'none') ? 'block' : 'none';
     }
     function updatePendingPaymentAccountsUI() {
+      const isPlaceholderAcc = (v) => !v || ['123-4567', '0123-4567', '12345-6789', '0123-456789', '123-4567-8901', '0000-000-00000'].includes(v);
       const bh = document.getElementById('pendingBankHolderDisplay');
-      if (bh) bh.textContent = systemSettings.BANK_ACCOUNT_HOLDER || '陳O雯';
+      if (bh) bh.textContent = systemSettings.BANK_ACCOUNT_HOLDER || '尚未設定';
       const ba = document.getElementById('pendingBankAccountDisplay');
-      if (ba) ba.textContent = (systemSettings.BANK_ACCOUNT || '4175-402-49273').replace(/'/g, '');
+      const rawPendingBankAcc = String(systemSettings.BANK_ACCOUNT || '').replace(/'/g, '').trim();
+      const validPendingBankAcc = isPlaceholderAcc(rawPendingBankAcc) ? '' : rawPendingBankAcc;
+      if (ba) ba.textContent = validPendingBankAcc || '請聯繫賣家取得帳號';
+      const pendingBankQrUrl = String(systemSettings.BANK_QR_URL || '').trim();
+      const hasPendingBankQr = /^https?:\/\//i.test(pendingBankQrUrl);
+      const btnPendingCtbcQr = document.getElementById('btnPendingCtbcQr');
+      if (btnPendingCtbcQr) btnPendingCtbcQr.style.display = hasPendingBankQr ? 'inline-block' : 'none';
+      const pendingCtbcQrBox = document.getElementById('pendingCtbcQrBox');
+      const pendingCtbcQrImg = document.querySelector('#pendingCtbcQrBox img');
+      if (hasPendingBankQr) {
+        if (pendingCtbcQrImg) pendingCtbcQrImg.src = pendingBankQrUrl;
+      } else {
+        if (pendingCtbcQrBox) pendingCtbcQrBox.style.display = 'none';
+        if (pendingCtbcQrImg) pendingCtbcQrImg.removeAttribute('src');
+      }
+      const btnCopyPendingBank = document.querySelector('button[onclick*="pendingBankAccountDisplay"]');
+      if (btnCopyPendingBank) btnCopyPendingBank.style.display = validPendingBankAcc ? 'inline-block' : 'none';
       const bn = document.getElementById('pendingBankNameDisplay');
-      if (bn) bn.textContent = systemSettings.BANK_NAME || '822 中國信託商業銀行';
+      if (bn) bn.textContent = systemSettings.BANK_NAME || '尚未設定，請聯繫賣家';
 
       const lh = document.getElementById('pendingLinepayHolderDisplay');
-      if (lh) lh.textContent = systemSettings.LINEPAY_NAME || '粉絲團小編兼職小小幫手';
+      if (lh) lh.textContent = systemSettings.LINEPAY_NAME || '尚未設定';
+      const lpUrl = String(systemSettings.LINEPAY_ACCOUNT || '').trim();
+      const hasValidLp = /^https?:\/\//i.test(lpUrl);
       const ll = document.getElementById('pendingLinepayFriendLink');
-      if (ll) ll.href = systemSettings.LINEPAY_ACCOUNT || 'https://line.me/ti/p/IUqKCB7dRU';
+      if (ll) {
+        ll.href = hasValidLp ? lpUrl : '#';
+        ll.style.display = hasValidLp ? 'inline-flex' : 'none';
+      }
+      const pendingLpQrUrl = String(systemSettings.LINEPAY_QR_URL || '').trim();
+      const hasPendingLpQr = /^https?:\/\//i.test(pendingLpQrUrl);
+      const btnPendingLinePayQr = document.getElementById('btnPendingLinePayQr');
+      if (btnPendingLinePayQr) btnPendingLinePayQr.style.display = hasPendingLpQr ? 'inline-block' : 'none';
+      const pendingLpQrBox = document.getElementById('pendingLinepayQrBox');
+      const pendingLpQrImg = document.querySelector('#pendingLinepayQrBox img');
+      if (hasPendingLpQr) {
+        if (pendingLpQrImg) pendingLpQrImg.src = pendingLpQrUrl;
+      } else {
+        if (pendingLpQrBox) pendingLpQrBox.style.display = 'none';
+        if (pendingLpQrImg) pendingLpQrImg.removeAttribute('src');
+      }
 
       const jh = document.getElementById('pendingJkoHolderDisplay');
-      if (jh) jh.textContent = systemSettings.JKOPAY_NAME || 'Wen Wen Chen';
+      if (jh) jh.textContent = systemSettings.JKOPAY_NAME || '尚未設定';
       const ja = document.getElementById('pendingJkoAccountDisplay');
-      if (ja) ja.textContent = (systemSettings.JKOPAY_ACCOUNT || '900459491').replace(/'/g, '');
+      const rawPendingJkoAcc = String(systemSettings.JKOPAY_ACCOUNT || '').replace(/'/g, '').trim();
+      const validPendingJkoAcc = isPlaceholderAcc(rawPendingJkoAcc) ? '' : rawPendingJkoAcc;
+      if (ja) ja.textContent = validPendingJkoAcc || '請聯繫賣家取得帳號';
+      const pendingJkoQrUrl = String(systemSettings.JKOPAY_QR_URL || '').trim();
+      const hasPendingJkoQr = /^https?:\/\//i.test(pendingJkoQrUrl);
+      const btnPendingJkoQr = document.getElementById('btnPendingJkoQr');
+      if (btnPendingJkoQr) btnPendingJkoQr.style.display = hasPendingJkoQr ? 'inline-block' : 'none';
+      const pendingJkoQrBox = document.getElementById('pendingJkoQrBox');
+      const pendingJkoQrImg = document.querySelector('#pendingJkoQrBox img');
+      if (hasPendingJkoQr) {
+        if (pendingJkoQrImg) pendingJkoQrImg.src = pendingJkoQrUrl;
+      } else {
+        if (pendingJkoQrBox) pendingJkoQrBox.style.display = 'none';
+        if (pendingJkoQrImg) pendingJkoQrImg.removeAttribute('src');
+      }
+      const btnCopyPendingJko = document.querySelector('button[onclick*="pendingJkoAccountDisplay"]');
+      if (btnCopyPendingJko) btnCopyPendingJko.style.display = validPendingJkoAcc ? 'inline-block' : 'none';
     }
 
     // 送出結帳表單
     async function submitCheckoutForm() {
-      if (urlParams.get('preview') === '1') {
+      if (IS_BLOCKED_HOSTED_TEST) {
+        alert('⛔ 線上正式網域禁止於測試參數模式下送出結帳！');
+        return;
+      }
+      if (urlParams.get('preview') === '1' || isAuthorizedAdminPreview) {
         alert('🛡️ 目前處於「管理員預覽顧客訂單模式」，僅供查閱顧客清單與狀態，無法代顧客送出結帳！');
         return;
       }
       // 結帳前置防呆檢查：排除已結帳與缺貨斷貨品項，若有任何未確認之商品處於「連線登記」，禁止送出！
-      const registeringItems = pendingOrders.filter(it => {
-        const s = String(it.shippingStatus || '').trim();
-        const paySt = String(it.paymentStatus || '').trim();
-        const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
-        const isChecked = !isOut && (
-          Boolean(it.checkoutId) ||
-          s.includes('已完成結帳') || s.includes('出貨') || s.includes('寄出') ||
-          paySt.includes('待付款') || paySt.includes('貨到付款') || paySt.includes('對帳') || paySt === '已付款'
-        );
-        const isProc = !isOut && !isChecked && (s.includes('成功') || s.includes('採買') || s.includes('通知'));
-        return !isOut && !isChecked && !isProc;
-      });
+      const registeringItems = pendingOrders.filter(isItemRegistering);
 
       if (registeringItems.length > 0) {
         alert(`⚠️ 提醒您：\n\n尚有 ${registeringItems.length} 件商品未確定採購結果。\n若群組發送結帳訊息已超過 24 小時仍無法結帳，請主動聯繫 小幫手 或 W.W. 幫您確認！`);
         return;
       }
 
-      const name = document.getElementById('inputRecipientName').value.trim();
-      const phone = document.getElementById('inputRecipientPhone').value.trim();
-      const address = document.getElementById('inputRecipientAddress').value.trim();
+      const rawName = document.getElementById('inputRecipientName').value.trim();
+      const rawPhone = document.getElementById('inputRecipientPhone').value.trim();
+      const rawAddress = document.getElementById('inputRecipientAddress').value.trim();
       const note = document.getElementById('inputOrderNote').value.trim();
+      const hasBillableInForm = getEligibleCheckoutItems().length > 0;
 
-      if (!name) {
-        alert('請填寫收件人真實姓名 (取件時需核對證件)！');
-        document.getElementById('inputRecipientName').focus();
-        return;
+      if (hasBillableInForm) {
+        if (!rawName) {
+          alert('請填寫收件人真實姓名 (取件時需核對證件)！');
+          document.getElementById('inputRecipientName').focus();
+          return;
+        }
+        if (!rawPhone || !/^09\d{8}$/.test(rawPhone.replace(/[-\s]/g, ''))) {
+          alert('請填寫正確的手機號碼 (例如：0912345678)！');
+          document.getElementById('inputRecipientPhone').focus();
+          return;
+        }
+        if (!rawAddress) {
+          alert('請填寫取件門市或收件地址！');
+          document.getElementById('inputRecipientAddress').focus();
+          return;
+        }
       }
-      if (!phone || !/^09\d{8}$/.test(phone.replace(/[-\s]/g, ''))) {
-        alert('請填寫正確的手機號碼 (例如：0912345678)！');
-        document.getElementById('inputRecipientPhone').focus();
-        return;
-      }
-      if (!address) {
-        alert('請填寫取件門市或收件地址！');
-        document.getElementById('inputRecipientAddress').focus();
-        return;
-      }
+
+      const name = rawName || customerProfile.realName || '缺貨歸檔';
+      const phone = rawPhone || customerProfile.phone || '';
+      const address = rawAddress || '免配送(缺貨歸檔)';
 
       const btn = document.getElementById('btnSubmitCheckoutForm');
       btn.disabled = true;
       btn.textContent = '資料傳輸中...';
 
-      // 收集本次欲結算清空之當期所有商品訂單編號 (全部商品列為同一個結帳編號紀錄)
-      const targetOrderIds = pendingOrders.map(item => item.orderId).filter(Boolean);
+      // 僅收集本次尚未結帳之當期商品訂單編號（與結帳視窗一致取本批選取項目，其餘保留於待結帳清單）
+      const allUncheckedOutItems = getAllUncheckedOutItems();
+      const uncheckedOutItems = getUncheckedOutItems();
+      const eligibleItems = uncheckedOutItems.filter(item => {
+        const s = String(item.shippingStatus || '').trim();
+        const paySt = String(item.paymentStatus || '').trim();
+        const isOut = s.includes('缺貨') || s.includes('斷貨') || s.includes('取消') || paySt.includes('免付款');
+        return !isOut;
+      });
+      if (allUncheckedOutItems.length > MAX_CHECKOUT_BATCH) {
+        const nonBillableCount = uncheckedOutItems.length - eligibleItems.length;
+        const remainCount = allUncheckedOutItems.length - uncheckedOutItems.length;
+        if (!confirm(`您本次共有 ${allUncheckedOutItems.length} 筆待結帳項目，超過單次系統上限 ${MAX_CHECKOUT_BATCH} 筆。\n\n系統已優先選出 ${eligibleItems.length} 筆可計價商品與 ${nonBillableCount} 筆待歸檔缺貨項目（共 ${uncheckedOutItems.length} 筆）並依此計算金額與運費，是否先送出此批？（剩餘 ${remainCount} 筆將保留於待結帳清單供下一批送出）`)) {
+          btn.disabled = false;
+          btn.textContent = '✓ 確認送出結帳';
+          return;
+        }
+      }
+      const checkoutGoodsTotal = eligibleItems.reduce((sum, item) => sum + (Number(item.subtotal) || 0), 0);
+      const targetOrderIds = uncheckedOutItems
+        .map(item => item.orderId)
+        .filter(Boolean);
+
+      if (targetOrderIds.length === 0) {
+        alert('目前沒有尚未結帳的採購商品，請重新整理頁面確認訂單狀態！');
+        btn.disabled = false;
+        btn.textContent = '✓ 確認送出結帳';
+        return;
+      }
+      if (eligibleItems.length === 0) {
+        selectedShipFee = 0;
+      }
 
       const methodInfo = SHIPPING_METHOD_MAP[selectedShipMethod] || { name: selectedShipMethod };
       const liveCheckoutIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
@@ -3368,6 +3633,7 @@
         data: {
           userId: currentUserId,
           orderIds: targetOrderIds,
+          expectZeroValueArchival: !hasBillableInForm,
           shippingMethod: selectedShipMethod,
           shippingMethodName: methodInfo.name,
           shippingFee: selectedShipFee,
@@ -3380,6 +3646,10 @@
       };
 
       let resultCheckoutId = '';
+      let serverShippingFee = selectedShipFee;
+      let serverTotalAmount = checkoutGoodsTotal + selectedShipFee;
+      let serverSuccessfulCount = eligibleItems.length;
+      let serverOrderResults = null;
       try {
         const res = await fetch(CONFIG.GAS_API_URL, {
           method: 'POST',
@@ -3387,58 +3657,132 @@
         });
         const json = await res.json();
         if (json && json.authExpired && typeof liff !== 'undefined') {
-          alert('LINE 連線驗證已逾時，將為您自動重新同步身分後再送出結帳！');
-          liff.login({ redirectUri: window.location.href });
+          try {
+            sessionStorage.setItem('pending_checkout_draft', JSON.stringify({
+              userId: currentUserId,
+              orderIds: targetOrderIds,
+              expectZeroValueArchival: !hasBillableInForm,
+              selectedShipMethod: selectedShipMethod,
+              selectedShipFee: selectedShipFee,
+              selectedIsPrepay: selectedIsPrepay,
+              name: name,
+              phone: phone,
+              address: address,
+              note: note
+            }));
+          } catch (draftErr) { }
+          alert('LINE 連線驗證已逾時，已為您暫存收件資訊，重新驗證後將還原表單，請再次點擊確認送出結帳！');
+          reauthenticateLiff();
           return;
         }
         if (json && !json.success) {
           alert('結帳送出失敗：' + (json.message || '請稍候重試'));
-          const btn = document.getElementById('btnConfirmCheckout');
-          if (btn) { btn.disabled = false; btn.textContent = '✓ 確認送出結帳'; }
+          btn.disabled = false;
+          btn.textContent = '✓ 確認送出結帳';
           return;
         }
-        if (json.success && json.checkoutId) {
+        if (json && json.success && json.idempotent === true) {
+          btn.disabled = false;
+          btn.textContent = '✓ 確認並送出';
+          closeCheckoutModal();
+          await fetchUserData();
+          alert(`ℹ️ 此筆訂單已完成結帳（單號：${json.checkoutId || ''}），已為您同步最新結帳明細，不會重複送出或覆寫原收件資訊。`);
+          return;
+        }
+        if (json && json.success && json.checkoutId) {
           resultCheckoutId = json.checkoutId;
+          if (typeof json.successfulCount === 'number') serverSuccessfulCount = json.successfulCount;
+          if (typeof json.shippingFee === 'number') serverShippingFee = json.shippingFee;
+          if (json.orderResults && typeof json.orderResults === 'object') serverOrderResults = json.orderResults;
+          if (typeof json.totalAmount === 'number') {
+            serverTotalAmount = json.totalAmount;
+          } else {
+            serverTotalAmount = checkoutGoodsTotal + serverShippingFee;
+          }
         }
       } catch (e) {
-        console.warn('線上結帳傳輸略過，本地直接模擬完成:', e);
+        console.error('線上結帳傳輸失敗:', e);
+        if (!(USE_TEST_ENV && (urlParams.get('demo') === '1' || urlParams.get('test') === '1'))) {
+          alert('⚠️ 網路連線異常，結帳尚未送達伺服器，請重新送出！');
+          btn.disabled = false;
+          btn.textContent = '✓ 確認送出結帳';
+          return;
+        }
       }
 
-      // 若線上未回傳單號，生成本機規格單號 (COyyMMddHHmmss + 隨機3碼)
+      // 僅限本機測試環境明確 demo/test 模式允許生成模擬單號；正式環境一律必須取得後端確認的 checkoutId
       if (!resultCheckoutId) {
-        const now = new Date();
-        const pad = n => String(n).padStart(2, '0');
-        const timeStr = `${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-        resultCheckoutId = 'CO' + timeStr + Math.floor(100 + Math.random() * 900);
+        if (USE_TEST_ENV && (urlParams.get('demo') === '1' || urlParams.get('test') === '1')) {
+          const now = new Date();
+          const pad = n => String(n).padStart(2, '0');
+          const timeStr = `${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+          resultCheckoutId = 'CO' + timeStr + Math.floor(100 + Math.random() * 900);
+        } else {
+          alert('⚠️ 未取得伺服器結帳確認單號，請稍候重試！');
+          btn.disabled = false;
+          btn.textContent = '✓ 確認送出結帳';
+          return;
+        }
       }
 
-      // 無論線上或本機，立即將結帳結果同步至本地 pendingOrders（確保資料 100% 立即對齊）
+      // 僅將結帳結果同步至本次送出的 targetOrderIds（保留先前已結帳待配送包裹的原始狀態）
+      const targetIdSet = new Set(targetOrderIds);
+      const cleanPhone = phone.replace(/[-\s]/g, '');
       let feeAssigned = false;
+      const movedToHistory = [];
+      const keptPending = [];
       pendingOrders.forEach((item) => {
+        if (!targetIdSet.has(item.orderId)) {
+          keptPending.push(item);
+          return;
+        }
         item.checkoutId = resultCheckoutId;
         const nowTime = new Date();
         const padZero = n => String(n).padStart(2, "0");
         item.checkoutDate = `${nowTime.getFullYear()}/${padZero(nowTime.getMonth() + 1)}/${padZero(nowTime.getDate())} ${padZero(nowTime.getHours())}:${padZero(nowTime.getMinutes())}`;
         const st = String(item.shippingStatus || '');
-        const isOut = st.includes('缺貨') || st.includes('斷貨') || st.includes('取消');
+        const paySt = String(item.paymentStatus || '');
+        const isOut = st.includes('缺貨') || st.includes('斷貨') || st.includes('取消') || paySt.includes('免付款');
         item.recipientName = name;
-        item.phone = phone;
+        item.phone = cleanPhone;
+        item.recipientPhone = cleanPhone;
         item.deliveryAddress = `[${methodInfo.name}] ${address}`;
         item.note = note || item.note || '';
-        if (isOut) {
+        if (serverOrderResults && serverOrderResults[item.orderId]) {
+          const authRes = serverOrderResults[item.orderId];
+          item.shippingFee = Number(authRes.shippingFee) || 0;
+          item.totalAmount = Number(authRes.totalAmount) || 0;
+          item.paymentStatus = authRes.paymentStatus || item.paymentStatus;
+          item.shippingStatus = authRes.shippingStatus || item.shippingStatus;
+          if (serverSuccessfulCount === 0 || String(item.shippingStatus).includes('已完成取貨')) {
+            item.shippedDate = item.checkoutDate;
+            movedToHistory.push(item);
+            return;
+          }
+        } else if (isOut) {
           item.shippingFee = 0;
           item.totalAmount = 0;
           item.paymentStatus = '免付款(缺貨取消)';
-          item.shippingStatus = '缺貨斷貨';
+          item.shippingStatus = (serverSuccessfulCount === 0) ? '已完成取貨(缺貨免付)' : '缺貨斷貨';
+          if (serverSuccessfulCount === 0) {
+            item.shippedDate = item.checkoutDate;
+            movedToHistory.push(item);
+            return;
+          }
         } else {
-          const fee = !feeAssigned ? selectedShipFee : 0;
+          const fee = !feeAssigned ? serverShippingFee : 0;
           feeAssigned = true;
           item.shippingFee = fee;
           item.totalAmount = Number(item.subtotal || 0) + fee;
           item.paymentStatus = selectedIsPrepay ? '待付款' : '貨到付款待出貨';
-          item.shippingStatus = '已完成結帳待出貨';
+          item.shippingStatus = '已完成結帳';
         }
+        keptPending.push(item);
       });
+      if (movedToHistory.length > 0) {
+        movedToHistory.reverse().forEach(it => completedOrders.unshift(it));
+        pendingOrders = keptPending;
+      }
 
       // 儲存至本地快取
       try {
@@ -3454,9 +3798,13 @@
       btn.textContent = '✓ 確認並送出';
       closeCheckoutModal();
 
-      const payMsg = selectedIsPrepay ? '【待付款】' : '【待出貨】';
-      const calcTotal = successfulGoodsTotal + selectedShipFee;
-      alert(`🎉 結帳送出成功！\n\n結帳單號：${resultCheckoutId}\n訂單狀態：${payMsg}\n結帳金額：NT$ ${calcTotal.toLocaleString()}\n\n${selectedIsPrepay ? '完成匯款/付款後，請點擊【💰 匯款/付款回報】提供資料送出，小幫手將盡快核對並安排出貨！' : '出貨後請留意取件通知簡訊至指定門市取貨付款！'}`);
+      if (serverSuccessfulCount === 0) {
+        alert(`✅ 缺貨/取消項目已歸檔完成！\n\n結帳單號：${resultCheckoutId}\n訂單狀態：【免付款(缺貨取消)】\n結帳金額：NT$ 0\n\n本批商品皆為缺貨或取消品項，無須匯款或取貨，感謝您的配合！`);
+      } else {
+        const payMsg = selectedIsPrepay ? '【待付款】' : '【待出貨】';
+        const calcTotal = serverTotalAmount;
+        alert(`🎉 結帳送出成功！\n\n結帳單號：${resultCheckoutId}\n訂單狀態：${payMsg}\n結帳金額：NT$ ${calcTotal.toLocaleString()}\n\n${selectedIsPrepay ? '完成匯款/付款後，請點擊【💰 匯款/付款回報】提供資料送出，小幫手將盡快核對並安排出貨！' : '出貨後請留意取件通知簡訊至指定門市取貨付款！'}`);
+      }
 
       // 立即重繪介面呈現結帳後明細與本次結帳包裹資訊卡
       updateUserProfileUI();
@@ -3471,7 +3819,16 @@
     // ================= 回報匯款 Modal 控制 =================
     function openReportPaymentModal() {
       const modal = document.getElementById('reportPaymentModal');
-      const totalPayable = successfulGoodsTotal + currentShippingFee;
+      const baseGoods = (typeof currentCheckedOutGoodsTotal === 'number' && currentCheckedOutGoodsTotal > 0) ? currentCheckedOutGoodsTotal : successfulGoodsTotal;
+      const totalPayable = (typeof currentPrepayPayableTotal === 'number' && currentPrepayPayableTotal > 0)
+        ? currentPrepayPayableTotal
+        : (baseGoods + currentShippingFee);
+      reportModalTargets = {
+        amount: totalPayable,
+        checkoutIds: currentPrepayCheckoutIds.slice(),
+        orderIds: currentPrepayOrderIds.slice(),
+        orderTargets: currentPrepayTargetPairs.slice()
+      };
       document.getElementById('reportOrderAmountText').textContent = `NT$ ${totalPayable.toLocaleString()}`;
 
       // 自動填入當前時間
@@ -3491,7 +3848,7 @@
     }
 
     async function submitReportPaymentForm() {
-      if (urlParams.get('preview') === '1') {
+      if (urlParams.get('preview') === '1' || isAuthorizedAdminPreview) {
         alert('🛡️ 目前處於「管理員預覽顧客訂單模式」，僅供查閱顧客清單與狀態，無法代顧客送出付款回報！');
         return;
       }
@@ -3520,6 +3877,12 @@
       btn.disabled = true;
       btn.textContent = '資料傳輸中...';
 
+      const targetSnap = reportModalTargets || {
+        amount: currentPrepayPayableTotal,
+        checkoutIds: currentPrepayCheckoutIds.slice(),
+        orderIds: currentPrepayOrderIds.slice(),
+        orderTargets: currentPrepayTargetPairs.slice()
+      };
       const liveReportIdToken = currentIdToken || (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
       const payload = {
         action: 'reportPayment',
@@ -3527,6 +3890,10 @@
         data: {
           userId: currentUserId,
           userName: (currentUserName && currentUserName !== '訪客') ? currentUserName : (currentUserProfile && currentUserProfile.userName) || '',
+          checkoutIds: targetSnap.checkoutIds,
+          orderIds: targetSnap.orderIds,
+          orderTargets: targetSnap.orderTargets,
+          expectedAmount: targetSnap.amount,
           payMethod: payMethod,
           transferTime: payTime,
           lastFiveDigits: lastFive,
@@ -3547,7 +3914,7 @@
           btn.disabled = false;
           btn.textContent = '✓ 確認送出';
           alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
-          liff.login({ redirectUri: window.location.href });
+          reauthenticateLiff();
           return;
         }
         if (json && json.success) {

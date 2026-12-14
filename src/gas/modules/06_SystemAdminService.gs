@@ -232,13 +232,16 @@
     const defaultSettings = [
       ['ORDER_DEADLINE', '2026/10/05 23:59', '本次連線收單截止時間 (格式: YYYY/MM/DD HH:mm，逾期前台自動關單)'],
       ['ALLOW_CHECKOUT', 'NO', '是否開放回國結帳通道 (YES: 開放買家前往結帳與選配送 / NO: 連線採購中尚未開放)'],
-      ['BANK_NAME', '822 中國信託商業銀行', '賣家收款銀行與代碼 (顯示於匯款卡片)'],
-      ['BANK_ACCOUNT_HOLDER', '陳O雯', '賣家帳戶戶名'],
-      ['BANK_ACCOUNT', "'4175-402-49273", '賣家匯款帳號 (支援一鍵複製，以單引號確保純文字)'],
-      ['LINEPAY_NAME', '粉絲團小編兼職小小幫手', 'LINE Pay 帳戶顯示名稱'],
-      ['LINEPAY_ACCOUNT', 'https://line.me/ti/p/IUqKCB7dRU', 'LINE Pay 加好友轉帳連結 (點擊直達或掃碼)'],
-      ['JKOPAY_NAME', 'Wen Wen Chen', '街口支付帳戶顯示名稱'],
-      ['JKOPAY_ACCOUNT', "'900459491", '街口支付帳號 (機構代碼396，支援一鍵複製)'],
+      ['BANK_NAME', '', '賣家收款銀行與代碼 (請於試算表自行填入)'],
+      ['BANK_ACCOUNT_HOLDER', '', '賣家帳戶戶名 (請於試算表自行填入)'],
+      ['BANK_ACCOUNT', '', '賣家匯款帳號 (請於試算表自行填入，建議以單引號開頭)'],
+      ['BANK_QR_URL', '', '銀行轉帳 QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)'],
+      ['LINEPAY_NAME', '', 'LINE Pay 帳戶顯示名稱 (請於試算表自行填入)'],
+      ['LINEPAY_ACCOUNT', '', 'LINE Pay 加好友轉帳連結 (請於試算表自行填入)'],
+      ['LINEPAY_QR_URL', '', 'LINE Pay QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)'],
+      ['JKOPAY_NAME', '', '街口支付帳戶顯示名稱 (請於試算表自行填入)'],
+      ['JKOPAY_ACCOUNT', '', '街口支付帳號 (請於試算表自行填入，建議以單引號開頭)'],
+      ['JKOPAY_QR_URL', '', '街口支付 QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)'],
       ['FREE_SHIPPING_THRESHOLD', '3000', '7-11 賣貨便 / 全家 好賣+ 滿額免運門檻金額 (NT$)'],
       ['SHIP_FEE_711_COD', '38', '7-11 超商貨到付款 (賣貨便) 未達門檻運費 (NT$)'],
       ['SHIP_FEE_FAMI_COD', '35', '全家 超商貨到付款 (好賣+) 未達門檻運費 (NT$)'],
@@ -284,33 +287,14 @@
           settSheet.getRange(r + 1, 2).setValue('38');
         } else if (key === 'SHIP_FEE_FAMI_COD') {
           settSheet.getRange(r + 1, 2).setValue('35');
-        } else if (key === 'BANK_NAME') {
-          settSheet.getRange(r + 1, 2).setValue('822 中國信託商業銀行');
-        } else if (key === 'BANK_ACCOUNT_HOLDER') {
-          settSheet.getRange(r + 1, 2).setValue('陳O雯');
-        } else if (key === 'BANK_ACCOUNT') {
-          settSheet.getRange(r + 1, 2).setValue("'4175-402-49273");
-        } else if (key === 'LINEPAY_NAME') {
-          settSheet.getRange(r + 1, 2).setValue('粉絲團小編兼職小小幫手');
-        } else if (key === 'LINEPAY_ACCOUNT') {
-          settSheet.getRange(r + 1, 2).setValue('https://line.me/ti/p/IUqKCB7dRU');
-        } else if (key === 'JKOPAY_NAME') {
-          settSheet.getRange(r + 1, 2).setValue('Wen Wen Chen');
-        } else if (key === 'JKOPAY_ACCOUNT') {
-          settSheet.getRange(r + 1, 2).setValue("'900459491");
         }
       }
       if (!foundStoreName) {
         settSheet.appendRow(['STORE_NAME', 'W.W.連線代購', '商店名稱']);
       }
 
-      // 自動檢查並移除舊版單一欄位 BANK_INFO 列
-      for (let r = existingData.length - 1; r >= 1; r--) {
-        const key = String(existingData[r][0] || '').trim();
-        if (key === 'BANK_INFO') {
-          settSheet.deleteRow(r + 1);
-        }
-      }
+      // 安全遷移並移除舊版單一欄位 BANK_INFO 列（共用無損遷移函式，衝突或格式不全時保留舊列）
+      migrateLegacyBankInfoRow_(settSheet);
     }
     // 將設定值欄位 (第2欄 B) 設為純文字格式，避免銀行帳號 0 被吃掉
     settSheet.getRange("B:B").setNumberFormat('@');
@@ -783,6 +767,9 @@
 /**
   * 取得系統設定 (前台買家/公開查詢 API，嚴格排除敏感密鑰)
   */
+/**
+  * 內部專用：取得完整系統設定（僅供 GAS 後端內部模組運算使用，嚴禁直接回傳給未驗證前端）
+  */
   function getSystemSettings() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
@@ -796,7 +783,6 @@
       const val = rows[i][1];
       if (key) {
         const trimKey = String(key).trim();
-        // 🛡️ 嚴格排除後台管理員白名單 UID、安全通行碼 (PIN) 與 Telegram 機密金鑰，禁止透過公開 API 外洩
         if (trimKey === 'ADMIN_LINE_UIDS' || trimKey === 'ADMIN_API_KEY' || trimKey === 'TELEGRAM_BOT_TOKEN' || trimKey === 'TELEGRAM_CHAT_ID') continue;
         if (key === 'ORDER_DEADLINE' && val) {
           settings[key] = formatDeadlineStr(val);
@@ -806,65 +792,32 @@
       }
     }
 
-    // 向下相容相容性處理：若舊試算表只有單一 BANK_INFO，自動拆解為銀行名、帳號與戶名
-    if (settings.BANK_INFO && (!settings.BANK_NAME || !settings.BANK_ACCOUNT)) {
-      const info = String(settings.BANK_INFO);
-      if (!settings.BANK_NAME) {
-        const bankMatch = info.match(/^([^\s]+(?:\s+[^\s]+)?)/);
-        settings.BANK_NAME = bankMatch ? bankMatch[1] : '822 中國信託商業銀行';
-      }
-      if (!settings.BANK_ACCOUNT) {
-        const accMatch = info.match(/帳號[:：\s]*([0-9-]+)/);
-        settings.BANK_ACCOUNT = accMatch ? accMatch[1] : '4175-402-49273';
-      }
-      if (!settings.BANK_ACCOUNT_HOLDER) {
-        const holderMatch = info.match(/戶名[:：\s]*([^\s]+)/);
-        settings.BANK_ACCOUNT_HOLDER = holderMatch ? holderMatch[1] : '陳O雯';
-      }
-    }
-
-    // 檢查試算表既有設定列並自動校正回寫 Google 試算表 (並刪除舊版 BANK_INFO 列)
-    try {
-      for (let i = rows.length - 1; i >= 1; i--) {
-        const key = String(rows[i][0] || '').trim();
-        const val = String(rows[i][1] || '').trim();
-        if (key === 'BANK_INFO') {
-          sheet.deleteRow(i + 1);
-        } else if (key === 'BANK_ACCOUNT_HOLDER' && (val === '陳小美' || !val)) {
-          sheet.getRange(i + 1, 2).setValue('陳O雯');
-          settings.BANK_ACCOUNT_HOLDER = '陳O雯';
-        } else if (key === 'BANK_ACCOUNT' && (!val || val.includes('123-4567') || val.includes('0123-4567') || val.includes('12345-6789'))) {
-          sheet.getRange(i + 1, 2).setValue("'4175-402-49273");
-          settings.BANK_ACCOUNT = '4175-402-49273';
+    // 向下相容處理：僅在仍有未遷移之 BANK_INFO 且不與既有已填欄位衝突時，才補齊缺失的銀行欄位
+    if (settings.BANK_INFO && !settings.BANK_INFO_MIGRATED) {
+      const parsedLegacy = parseLegacyBankInfo_(settings.BANK_INFO);
+      if (parsedLegacy.valid) {
+        const norm = v => String(v || '').replace(/^'/, '').replace(/[ \t]+/g, '-').trim();
+        const normDigits = v => String(v || '').replace(/[^0-9]/g, '');
+        const bankConflict = Boolean(settings.BANK_NAME && norm(settings.BANK_NAME) !== norm(parsedLegacy.BANK_NAME));
+        const accConflict = Boolean(settings.BANK_ACCOUNT && normDigits(settings.BANK_ACCOUNT) !== normDigits(parsedLegacy.BANK_ACCOUNT));
+        const holderConflict = Boolean(settings.BANK_ACCOUNT_HOLDER && parsedLegacy.BANK_ACCOUNT_HOLDER && norm(settings.BANK_ACCOUNT_HOLDER) !== norm(parsedLegacy.BANK_ACCOUNT_HOLDER));
+        if (!bankConflict && !accConflict && !holderConflict) {
+          if (!settings.BANK_NAME && parsedLegacy.BANK_NAME) settings.BANK_NAME = parsedLegacy.BANK_NAME;
+          if (!settings.BANK_ACCOUNT && parsedLegacy.BANK_ACCOUNT) settings.BANK_ACCOUNT = parsedLegacy.BANK_ACCOUNT.replace(/^'/, '');
+          if (!settings.BANK_ACCOUNT_HOLDER && parsedLegacy.BANK_ACCOUNT_HOLDER) settings.BANK_ACCOUNT_HOLDER = parsedLegacy.BANK_ACCOUNT_HOLDER;
         }
       }
-    } catch (err) {
-      console.warn('自動校正試算表失敗(可能無寫入權限):', err);
     }
-
-    // 3種付款方式預設值保障與舊測試假帳號自動校正 (中國信託、LINE Pay、街口支付)
-    if (!settings.BANK_NAME) settings.BANK_NAME = '822 中國信託商業銀行';
-    if (!settings.BANK_ACCOUNT_HOLDER || settings.BANK_ACCOUNT_HOLDER === '陳小美') settings.BANK_ACCOUNT_HOLDER = '陳O雯';
-    if (!settings.BANK_ACCOUNT || 
-        settings.BANK_ACCOUNT.includes('123-4567') || 
-        settings.BANK_ACCOUNT.includes('0123-4567') || 
-        settings.BANK_ACCOUNT.includes('12345-6789')) {
-      settings.BANK_ACCOUNT = '4175-402-49273';
-    }
-    if (!settings.LINEPAY_NAME) settings.LINEPAY_NAME = '粉絲團小編兼職小小幫手';
-    if (!settings.LINEPAY_ACCOUNT) settings.LINEPAY_ACCOUNT = 'https://line.me/ti/p/IUqKCB7dRU';
-    if (!settings.JKOPAY_NAME) settings.JKOPAY_NAME = 'Wen Wen Chen';
-    if (!settings.JKOPAY_ACCOUNT) settings.JKOPAY_ACCOUNT = '900459491';
 
     // 系統規則校正：超商純取貨 0 元免運，貨到付款滿 3,000 元免運
     if (!settings.FREE_SHIPPING_THRESHOLD || Number(settings.FREE_SHIPPING_THRESHOLD) < 3000) {
       settings.FREE_SHIPPING_THRESHOLD = '3000';
     }
-    settings.SHIP_FEE_STORE_PREPAID = '0'; // 超商純取貨一律免運
+    settings.SHIP_FEE_STORE_PREPAID = '0';
     if (!settings.SHIP_FEE_711_COD) settings.SHIP_FEE_711_COD = '38';
     if (!settings.SHIP_FEE_FAMI_COD) settings.SHIP_FEE_FAMI_COD = '35';
 
-    // 系統雙層品類樹字典 (CATEGORY_TREE_CONFIG) 預設值保護 (僅保留系統內建大類，其餘由使用者自行增減)
+    // 系統雙層品類樹字典 (CATEGORY_TREE_CONFIG) 預設值保護
     if (!settings.CATEGORY_TREE_CONFIG) {
       settings.CATEGORY_TREE_CONFIG = JSON.stringify([
         { id: 'cat_all', name: '🌟 全部商品', isSystem: true, subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購'] }
@@ -872,6 +825,67 @@
     }
 
     return { success: true, data: settings };
+  }
+
+/**
+  * 過濾為公開白名單設定物件（可重用已讀取之設定物件，避免重複讀取試算表）
+  */
+  function filterPublicSystemSettings(src) {
+    const dataSrc = src || {};
+    const PUBLIC_WHITELIST = [
+      'ORDER_DEADLINE',
+      'ALLOW_CHECKOUT',
+      'FREE_SHIPPING_THRESHOLD',
+      'SHIP_FEE_STORE_PREPAID',
+      'SHIP_FEE_711_COD',
+      'SHIP_FEE_FAMI_COD',
+      'SHIP_FEE_POST_PREPAID',
+      'SHIP_FEE_POST_COD',
+      'SHIP_FEE_BLACKCAT',
+      'STORE_NAME',
+      'COD_MART_NOTICE',
+      'CATEGORY_TREE_CONFIG'
+    ];
+    const filtered = {};
+    PUBLIC_WHITELIST.forEach(k => {
+      if (dataSrc[k] !== undefined) filtered[k] = dataSrc[k];
+    });
+    return filtered;
+  }
+
+/**
+  * 公開白名單：僅回傳前台公開瀏覽必需之非敏感設定（嚴格排除任何收款帳號與內部金鑰）
+  */
+  function getPublicSystemSettings() {
+    const base = getSystemSettings();
+    if (!base.success) return base;
+    return { success: true, data: filterPublicSystemSettings(base.data || {}) };
+  }
+
+/**
+  * 已驗證白名單：僅供通過 LINE idToken 或管理員驗證後取得收款資訊
+  */
+  function getAuthorizedSystemSettings() {
+    const base = getSystemSettings();
+    if (!base.success) return base;
+    const src = base.data || {};
+    const out = filterPublicSystemSettings(src);
+    const PAYMENT_WHITELIST = [
+      'BANK_NAME',
+      'BANK_ACCOUNT_HOLDER',
+      'BANK_ACCOUNT',
+      'BANK_QR_URL',
+      'LINEPAY_NAME',
+      'LINEPAY_ACCOUNT',
+      'LINEPAY_QR_URL',
+      'JKOPAY_NAME',
+      'JKOPAY_ACCOUNT',
+      'JKOPAY_QR_URL'
+    ];
+    PAYMENT_WHITELIST.forEach(k => {
+      out[k] = (src[k] !== undefined && src[k] !== null) ? String(src[k]).replace(/^'/, '') : '';
+    });
+    return { success: true, data: out };
   }
 
 /**
@@ -1013,82 +1027,178 @@
     const settSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
     if (!settSheet) return '系統設定表不存在';
 
-    const paymentConfigs = {
-      'BANK_NAME': '822 中國信託商業銀行',
-      'BANK_ACCOUNT_HOLDER': '陳O雯',
-      'BANK_ACCOUNT': "'4175-402-49273",
-      'LINEPAY_NAME': '粉絲團小編兼職小小幫手',
-      'LINEPAY_ACCOUNT': 'https://line.me/ti/p/IUqKCB7dRU',
-      'JKOPAY_NAME': 'Wen Wen Chen',
-      'JKOPAY_ACCOUNT': "'900459491"
+    const descriptions = {
+      'BANK_NAME': '賣家收款銀行與代碼 (請於試算表自行填入)',
+      'BANK_ACCOUNT_HOLDER': '賣家帳戶戶名 (請於試算表自行填入)',
+      'BANK_ACCOUNT': '賣家匯款帳號 (請於試算表自行填入，以單引號確保純文字)',
+      'BANK_QR_URL': '銀行轉帳 QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)',
+      'LINEPAY_NAME': 'LINE Pay 帳戶顯示名稱 (請於試算表自行填入)',
+      'LINEPAY_ACCOUNT': 'LINE Pay 加好友轉帳連結 (請於試算表自行填入)',
+      'LINEPAY_QR_URL': 'LINE Pay QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)',
+      'JKOPAY_NAME': '街口支付帳戶顯示名稱 (請於試算表自行填入)',
+      'JKOPAY_ACCOUNT': '街口支付帳號 (請於試算表自行填入)',
+      'JKOPAY_QR_URL': '街口支付 QR Code 圖片網址 (https://...，留空則隱藏 QR 按鈕)'
     };
 
     const data = settSheet.getDataRange().getValues();
-    const updatedKeys = new Set();
+    const existingKeys = new Set(data.slice(1).map(r => String(r[0] || '').trim()));
 
-    for (let r = 1; r < data.length; r++) {
-      const key = String(data[r][0] || '').trim();
-      if (paymentConfigs[key]) {
-        settSheet.getRange(r + 1, 2).setValue(paymentConfigs[key]);
-        updatedKeys.add(key);
+    for (const [key, desc] of Object.entries(descriptions)) {
+      if (!existingKeys.has(key)) {
+        settSheet.appendRow([key, '', desc]);
       }
     }
 
-    // 若試算表中尚無該欄位則自動 append 補齊
-    const descriptions = {
-      'BANK_NAME': '賣家收款銀行與代碼 (顯示於匯款卡片)',
-      'BANK_ACCOUNT_HOLDER': '賣家帳戶戶名',
-      'BANK_ACCOUNT': '賣家匯款帳號 (支援一鍵複製，以單引號確保純文字)',
-      'LINEPAY_NAME': 'LINE Pay 帳戶顯示名稱',
-      'LINEPAY_ACCOUNT': 'LINE Pay 加好友轉帳連結 (點擊直達或掃碼)',
-      'JKOPAY_NAME': '街口支付帳戶顯示名稱',
-      'JKOPAY_ACCOUNT': '街口支付帳號 (機構代碼396，支援一鍵複製)'
-    };
-
-    for (const [key, val] of Object.entries(paymentConfigs)) {
-      if (!updatedKeys.has(key)) {
-        settSheet.appendRow([key, val, descriptions[key] || '']);
-      }
-    }
-
-    // 自動檢查並移除舊版單一欄位 BANK_INFO 列
-    for (let r = data.length - 1; r >= 1; r--) {
-      const key = String(data[r][0] || '').trim();
-      if (key === 'BANK_INFO') {
-        settSheet.deleteRow(r + 1);
-      }
-    }
+    // 安全遷移並移除舊版單一欄位 BANK_INFO 列（共用無損遷移函式，衝突或格式不全時保留舊列）
+    migrateLegacyBankInfoRow_(settSheet);
 
     settSheet.getRange("B:B").setNumberFormat('@');
-    return 'Google Sheets 系統設定資料已成功更新，且舊版 BANK_INFO 列已自動移除！';
+    return 'Google Sheets 系統設定資料已成功更新！';
   }
 
 /**
-  * 處理頁面與商品瀏覽人次累計 (非阻塞輕量寫入，絕不佔用全域排隊鎖，確保買家下單 100% 暢通)
+  * 共用輔助函式：解析舊版 BANK_INFO 字串（限制銀行名稱於第一行，避免跨行吞入帳號）
   */
-  function handleRecordPageView(data) {
+  function parseLegacyBankInfo_(legacyInfo) {
+    const raw = String(legacyInfo || '').trim();
+    if (!raw) return { valid: false, BANK_NAME: '', BANK_ACCOUNT: '', BANK_ACCOUNT_HOLDER: '' };
+
+    // 支援明確換行格式（例如「帳號：\n123456789012」或「戶名：\n王小明」），同時不讓空標籤吞入另一個標籤行
+    const rawLines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const mergedLines = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const cur = rawLines[i];
+      if (/^(帳號|戶名)[:： \t]*$/.test(cur) && i + 1 < rawLines.length && !/^(帳號|戶名)/.test(rawLines[i + 1])) {
+        mergedLines.push(cur + ' ' + rawLines[i + 1]);
+        i++;
+      } else {
+        mergedLines.push(cur);
+      }
+    }
+    const normalizedRaw = mergedLines.join('\n');
+
+    // 若含有多個帳號/戶名標籤，或首行之外仍有未標註的額外文字行，視為歧義多筆紀錄，拒絕自動遷移以保留原列供人工核對
+    const accLabelMatches = normalizedRaw.match(/帳號/g);
+    const holderLabelMatches = normalizedRaw.match(/戶名/g);
+    const nonFirstLines = mergedLines.slice(1);
+    const hasExtraUnlabeledLine = nonFirstLines.some(l => !/^(帳號|戶名)/.test(l));
+    if ((accLabelMatches && accLabelMatches.length > 1) || (holderLabelMatches && holderLabelMatches.length > 1) || hasExtraUnlabeledLine) {
+      return { valid: false, BANK_NAME: '', BANK_ACCOUNT: '', BANK_ACCOUNT_HOLDER: '' };
+    }
+
+    const firstLine = mergedLines[0].split(/帳號|戶名/)[0].trim();
+    const accFieldMatch = normalizedRaw.match(/帳號[:： \t]*([^\r\n]*)/);
+    const holderMatch = normalizedRaw.match(/戶名[:： \t]*([^\r\n]*)/);
+
+    const bankName = firstLine;
+    const rawAccBase = accFieldMatch
+      ? accFieldMatch[1].split(/戶名/)[0].replace(/[－—–]/g, '-').trim()
+      : '';
+    // 僅允許移除「不含數字」的括號文字備註（如「（轉帳用）」）；若括號內含數字（如「（末四碼 9012）」）則視為歧義並保留原列
+    const rawAccField = rawAccBase.replace(/[（(][^）)\d]*[）)]/g, '').trim();
+    // 拒絕混用連字號與空白（如 1234-5678 9012-3456）或兩個 7 碼以上數字區段，避免將兩組帳號誤合併為一組
+    const hasMixedSeparators = /[ \t]/.test(rawAccField) && /-/.test(rawAccField);
+    const isFullAccValid = /^[0-9][0-9 \t-]{5,}[0-9]$/.test(rawAccField) && !hasMixedSeparators && !/\d{7,}[ \t-]+\d{7,}/.test(rawAccField);
+    const parsedAcc = isFullAccValid ? rawAccField.replace(/[ \t]+/g, '-') : '';
+    const accDigits = parsedAcc.replace(/[^0-9]/g, '');
+    const holderName = holderMatch ? holderMatch[1].split(/帳號/)[0].trim() : '';
+    const hasValidHolder = !holderMatch || /[一-龥a-zA-Z0-9]/.test(holderName);
+
+    return {
+      valid: Boolean(bankName && isFullAccValid && accDigits.length >= 7 && accDigits.length <= 16 && hasValidHolder),
+      BANK_NAME: bankName,
+      BANK_ACCOUNT: parsedAcc ? ("'" + parsedAcc) : '',
+      BANK_ACCOUNT_HOLDER: holderName
+    };
+  }
+
+/**
+  * 共用輔助函式：無損遷移舊版 BANK_INFO 列，僅在完整解析且無衝突時才封存舊列
+  */
+  function migrateLegacyBankInfoRow_(settSheet) {
+    if (!settSheet) return;
+    const refreshedData = settSheet.getDataRange().getValues();
+    const bankInfoIdx = refreshedData.findIndex((r, idx) => idx >= 1 && String(r[0] || '').trim() === 'BANK_INFO');
+    if (bankInfoIdx === -1) return;
+
+    const legacyInfo = String(refreshedData[bankInfoIdx][1] || '').trim();
+    if (!legacyInfo) {
+      settSheet.deleteRow(bankInfoIdx + 1);
+      return;
+    }
+
+    const parsed = parseLegacyBankInfo_(legacyInfo);
+    if (!parsed.valid) {
+      return; // 解析不完整時保留原 BANK_INFO，避免資料遺失
+    }
+
+    const parsedMap = {
+      BANK_NAME: parsed.BANK_NAME,
+      BANK_ACCOUNT: parsed.BANK_ACCOUNT,
+      BANK_ACCOUNT_HOLDER: parsed.BANK_ACCOUNT_HOLDER
+    };
+
+    const normalizeVal = (key, v) => {
+      const s = String(v || '').replace(/^'/, '').replace(/\s+/g, '-').trim();
+      return key === 'BANK_ACCOUNT' ? s.replace(/[^0-9]/g, '') : s;
+    };
+    const pendingWrites = [];
+
+    // 先檢查所有欄位是否存在衝突；若有任一衝突，完全不寫入也不刪除舊列
+    for (const [targetKey, targetVal] of Object.entries(parsedMap)) {
+      if (!targetVal) continue;
+      const targetIdx = refreshedData.findIndex((r, idx) => idx >= 1 && String(r[0] || '').trim() === targetKey);
+      if (targetIdx !== -1) {
+        const existingVal = String(refreshedData[targetIdx][1] || '').trim();
+        if (!existingVal) {
+          pendingWrites.push({ row: targetIdx + 1, value: targetVal, append: false, key: targetKey });
+        } else if (normalizeVal(targetKey, existingVal) !== normalizeVal(targetKey, targetVal)) {
+          return; // 偵測到衝突，完整保留原狀不做部分寫入
+        }
+      } else {
+        pendingWrites.push({ value: targetVal, append: true, key: targetKey });
+      }
+    }
+
+    pendingWrites.forEach(w => {
+      if (w.append) {
+        settSheet.appendRow([w.key, w.value, '由舊版 BANK_INFO 自動遷移']);
+      } else {
+        settSheet.getRange(w.row, 2).setValue(w.value);
+      }
+    });
+    // 遷移成功後將 Key 更名為 BANK_INFO_MIGRATED 封存保留原始字串，防止日後清空新帳號時被重複回填
+    settSheet.getRange(bankInfoIdx + 1, 1).setValue('BANK_INFO_MIGRATED');
+  }
+
+/**
+  * 處理頁面與商品瀏覽人次累計 (防公式注入、防匿名竄改顧客資料、防配額耗盡)
+  */
+  function handleRecordPageView(data, idToken) {
     if (!data || !data.page) {
       return { success: false, message: '無效的頁面資料' };
     }
 
     try {
-      const ss = SpreadsheetApp.getActiveSpreadsheet();
-      let sheet = ss.getSheetByName(SHEET_NAMES.VIEWS || '瀏覽統計');
-      const headers = ['頁面名稱', '頁面路徑/識別碼', '商品編號', '累計瀏覽次數', '最後瀏覽時間'];
+      const pagePath = String(data.page || '').trim().slice(0, 180);
+      let pageTitle = String(data.title || pagePath).trim().slice(0, 180);
+      const productId = String(data.productId || '-').trim().slice(0, 64);
+      const device = String(data.device || '').trim().slice(0, 40);
+      const rawUserName = String(data.userName || '').trim().slice(0, 100);
 
-      if (!sheet) {
-        sheet = ss.insertSheet(SHEET_NAMES.VIEWS || '瀏覽統計');
-        sheet.appendRow(headers);
-        sheet.getRange(1, 1, 1, headers.length).setBackground('#4f46e5').setFontColor('#ffffff').setFontWeight('bold');
-        sheet.getRange("D:D").setNumberFormat('#,##0');
-        sheet.getRange("E:E").setNumberFormat('yyyy/MM/dd HH:mm:ss');
+      // 僅排除「賣家管理中心」
+      const pLower = pagePath.toLowerCase();
+      if (pLower === 'admin-card-generator.html' || pageTitle.includes('賣家管理') || pageTitle.includes('發卡推播')) {
+        return { success: true, ignored: true, message: '管理中心不計入訪客觸擊' };
       }
 
-      const pagePath = String(data.page || '').trim();
-      let pageTitle = String(data.title || pagePath).trim();
-      const productId = String(data.productId || '-').trim();
+      // 強制驗證 LINE idToken，禁止未驗證請求憑明文 userId 竄改《顧客歸戶》（僅測試環境允許 TEST_ 前綴合成測試帳號）
+      const rawReqUid = String(data.userId || '').trim();
+      const verifiedUid = idToken
+        ? verifyLineIdToken(String(idToken).trim())
+        : (isTestGasEnvironment() && rawReqUid.startsWith('TEST_') ? rawReqUid : '');
 
-      // 🛡️ 關鍵防護 1：若為商品且傳入通用未就緒標題（例如「連線代購即時訂購單」或「商品內頁」），自動反查商品表中的真實商品名稱
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
       if (productId && productId !== '-') {
         const isGeneric = pageTitle.includes('連線代購即時訂購單') || pageTitle === '商品內頁' || !pageTitle;
         if (isGeneric) {
@@ -1108,77 +1218,163 @@
         }
       }
 
-      // 僅排除「賣家管理中心」，買家查單與商品瀏覽皆正常統計並寄發觸擊通報
-      const pLower = pagePath.toLowerCase();
-      if (pLower === 'admin-card-generator.html' || pageTitle.includes('賣家管理') || pageTitle.includes('發卡推播')) {
-        return { success: true, ignored: true, message: '管理中心不計入訪客觸擊' };
-      }
-
+      const safeTitle = sanitizeSheetCell(pageTitle);
+      const safePath = sanitizeSheetCell(pagePath);
+      const safePid = sanitizeSheetCell(productId);
       const now = new Date();
 
-      const range = sheet.getDataRange();
-      const values = range.getValues();
-      let targetRow = -1;
-      let currentViews = 0;
-      let existingRowTitle = '';
+      // 匿名與跨身分轉跳去重：僅在微秒級快取讀寫區間短暫使用鎖定（絕不包夾任何試算表 I/O）；若交易鎖極端忙碌超時亦不丟棄瀏覽紀錄
+      const visitorId = String(data.visitorId || '').trim().slice(0, 64);
+      let isDuplicateVisitorView = false;
+      let isDuplicateVerifiedView = false;
+      let newViews = 1;
+      let shouldReturnThrottled = false;
+      let pvCache = null;
+      let placedThrottleKey = '';
+      let placedUidThrottleKey = '';
 
-      for (let r = 1; r < values.length; r++) {
-        const existingPath = String(values[r][1] || '').trim();
-        const existingPid = String(values[r][2] || '').trim();
-        
-        if (productId !== '-' && productId !== '') {
-          if (existingPid === productId || existingPath === pagePath) {
-            targetRow = r + 1;
-            existingRowTitle = String(values[r][0] || '').trim();
-            currentViews = Number(values[r][3]) || 0;
-            break;
+      if (visitorId) {
+        const cacheLock = LockService.getDocumentLock() || LockService.getScriptLock();
+        let hasCacheLock = false;
+        try {
+          if (cacheLock) {
+            hasCacheLock = cacheLock.tryLock(5000);
+            if (!hasCacheLock) {
+              shouldReturnThrottled = true;
+            }
           }
-        } else {
-          if (existingPath === pagePath) {
-            targetRow = r + 1;
-            existingRowTitle = String(values[r][0] || '').trim();
-            currentViews = Number(values[r][3]) || 0;
-            break;
+          pvCache = !shouldReturnThrottled ? CacheService.getScriptCache() : null;
+          if (pvCache) {
+              const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, visitorId + '|' + pagePath + '|' + productId);
+              const throttleKey = 'pv_' + Utilities.base64EncodeWebSafe(digest).slice(0, 60);
+              if (pvCache.get(throttleKey)) {
+                if (!verifiedUid) {
+                  shouldReturnThrottled = true;
+                } else {
+                  isDuplicateVisitorView = true;
+                }
+              } else if (!cacheLock || hasCacheLock) {
+                pvCache.put(throttleKey, '1', 5);
+                placedThrottleKey = throttleKey;
+              }
+
+              if (!shouldReturnThrottled && verifiedUid) {
+                const uidDigest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, visitorId + '|' + verifiedUid + '|' + pagePath + '|' + productId);
+                const uidThrottleKey = 'pvu_' + Utilities.base64EncodeWebSafe(uidDigest).slice(0, 58);
+                if (pvCache.get(uidThrottleKey)) {
+                  isDuplicateVerifiedView = true;
+                  if (isDuplicateVisitorView) {
+                    shouldReturnThrottled = true;
+                  }
+                } else if (!cacheLock || hasCacheLock) {
+                  pvCache.put(uidThrottleKey, '1', 5);
+                  placedUidThrottleKey = uidThrottleKey;
+                }
+              }
+            }
+        } catch (e) {
+        } finally {
+          if (hasCacheLock) {
+            try { cacheLock.releaseLock(); } catch (lockErr) { }
           }
         }
       }
 
-      const newViews = currentViews + 1;
-
-      if (targetRow > 0) {
-        // 🛡️ 關鍵防護 2：嚴禁以「連線代購即時訂購單」覆蓋現有的真實商品名稱！
-        const isNewGeneric = pageTitle.includes('連線代購即時訂購單') || pageTitle === '商品內頁';
-        const isExistingGood = existingRowTitle && !existingRowTitle.includes('連線代購即時訂購單') && existingRowTitle !== '商品內頁';
-
-        if (pageTitle && (!isExistingGood || !isNewGeneric)) {
-          sheet.getRange(targetRow, 1).setValue(pageTitle);
-        }
-        if (productId && productId !== '-') sheet.getRange(targetRow, 3).setValue(productId);
-        sheet.getRange(targetRow, 4).setValue(newViews);
-        sheet.getRange(targetRow, 5).setValue(now);
-      } else {
-        sheet.appendRow([pageTitle, pagePath, productId, 1, now]);
+      if (shouldReturnThrottled) {
+        return { success: true, throttled: true, page: pagePath };
       }
 
-      // 📧 即時發送【網址觸擊 / 進站通報】Email 通知給管理者 (wen.chen2407@gmail.com)
       try {
-        sendPageViewAlertEmail({
-          pagePath: pagePath,
-          pageTitle: pageTitle,
-          productId: productId,
-          newViews: newViews,
-          userName: data.userName || '',
-          userId: data.userId || '',
-          device: data.device || '',
-          now: now
-        });
-      } catch (mailErr) {
-        console.warn('發送網址觸擊通知信略過:', mailErr);
+        let sheet = ss.getSheetByName(SHEET_NAMES.VIEWS || '瀏覽統計');
+        const headers = ['頁面名稱', '頁面路徑/識別碼', '商品編號', '累計瀏覽次數', '最後瀏覽時間'];
+
+        if (!sheet) {
+          sheet = ss.insertSheet(SHEET_NAMES.VIEWS || '瀏覽統計');
+          sheet.appendRow(headers);
+          sheet.getRange(1, 1, 1, headers.length).setBackground('#4f46e5').setFontColor('#ffffff').setFontWeight('bold');
+          sheet.getRange("D:D").setNumberFormat('#,##0');
+          sheet.getRange("E:E").setNumberFormat('yyyy/MM/dd HH:mm:ss');
+        }
+
+        const range = sheet.getDataRange();
+        const values = range.getValues();
+        let targetRow = -1;
+        let currentViews = 0;
+        let existingRowTitle = '';
+
+        for (let r = 1; r < values.length; r++) {
+          const existingPath = String(values[r][1] || '').trim();
+          const existingPid = String(values[r][2] || '').trim();
+
+          if (productId !== '-' && productId !== '') {
+            if (existingPid === productId || existingPath === pagePath) {
+              targetRow = r + 1;
+              existingRowTitle = String(values[r][0] || '').trim();
+              currentViews = Number(values[r][3]) || 0;
+              break;
+            }
+          } else {
+            if (existingPath === pagePath) {
+              targetRow = r + 1;
+              existingRowTitle = String(values[r][0] || '').trim();
+              currentViews = Number(values[r][3]) || 0;
+              break;
+            }
+          }
+        }
+
+        newViews = isDuplicateVisitorView ? Math.max(1, currentViews) : (currentViews + 1);
+
+        if (!isDuplicateVisitorView) {
+          if (targetRow > 0) {
+            const isNewGeneric = pageTitle.includes('連線代購即時訂購單') || pageTitle === '商品內頁';
+            const isExistingGood = existingRowTitle && !existingRowTitle.includes('連線代購即時訂購單') && existingRowTitle !== '商品內頁';
+
+            if (safeTitle && (!isExistingGood || !isNewGeneric)) {
+              sheet.getRange(targetRow, 1).setValue(safeTitle);
+            }
+            if (productId && productId !== '-') sheet.getRange(targetRow, 3).setValue(safePid);
+            sheet.getRange(targetRow, 4).setValue(newViews);
+            sheet.getRange(targetRow, 5).setValue(now);
+          } else {
+            sheet.appendRow([safeTitle, safePath, safePid, 1, now]);
+          }
+        }
+      } catch (viewErr) {
+        try {
+          if (pvCache && placedThrottleKey) pvCache.remove(placedThrottleKey);
+          if (pvCache && placedUidThrottleKey) pvCache.remove(placedUidThrottleKey);
+        } catch (rmErr) { }
+        throw viewErr;
+      }
+
+      // 僅在通過 LINE idToken 驗證後才傳入 userId 更新《顧客歸戶》；匿名訪客僅傳入空身分以保留 60 秒節流後的 Telegram 進站通報（不寫入顧客表、不採信未驗證暱稱）
+      if ((verifiedUid && !isDuplicateVerifiedView) || (!verifiedUid && !isDuplicateVisitorView)) {
+        try {
+          const pvAlertRes = sendPageViewAlertEmail({
+            pagePath: safePath,
+            pageTitle: safeTitle,
+            productId: productId,
+            newViews: newViews,
+            userName: verifiedUid ? sanitizeSheetCell(rawUserName) : '',
+            userId: verifiedUid || '',
+            device: device,
+            now: now
+          });
+          if (verifiedUid && pvAlertRes && pvAlertRes.ok === false) {
+            if (pvCache && placedUidThrottleKey) pvCache.remove(placedUidThrottleKey);
+          }
+        } catch (mailErr) {
+          console.warn('更新顧客瀏覽紀錄略過:', mailErr);
+          try {
+            if (verifiedUid && pvCache && placedUidThrottleKey) pvCache.remove(placedUidThrottleKey);
+          } catch (rmErr) { }
+        }
       }
 
       return { success: true, page: pagePath, views: newViews };
     } catch (err) {
-      return { success: false, message: err.toString() };
+      return { success: false, message: '瀏覽統計寫入異常' };
     }
   }
 

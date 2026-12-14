@@ -14,8 +14,9 @@
 const https = require('https');
 
 const PROD_GAS_URL = 'https://script.google.com/macros/s/AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG/exec';
-const ADMIN_UID = 'Uee7765ed3c1819cb94fd404cfab8553b';
+const ADMIN_UID = require('./lib/admin-key').getAdminUid();
 const ADMIN_KEY = require('./lib/admin-key').getAdminKey('prod');
+const PROD_ID_TOKEN = process.env.LINE_ORDER_PROD_ID_TOKEN || '';
 
 function sendRequest(url, method = 'GET', data = null) {
   return new Promise((resolve, reject) => {
@@ -132,6 +133,7 @@ async function runProdSmokeTest() {
       action: 'checkCustomer',
       adminUserId: ADMIN_UID,
       adminToken: ADMIN_KEY,
+      idToken: PROD_ID_TOKEN,
       userId: freshUid
     });
     assert(resUnregistered.status === 200, `未註冊 UID 查詢端點回應 HTTP 200 OK`);
@@ -142,6 +144,7 @@ async function runProdSmokeTest() {
       action: 'checkCustomer',
       adminUserId: ADMIN_UID,
       adminToken: ADMIN_KEY,
+      idToken: PROD_ID_TOKEN,
       userId: 'U_PROD_HEALTH_CHECK_TEST'
     });
     assert(resExisting.data && resExisting.data.exists === true, '正式機已歸戶之會員正確判定 exists === true');
@@ -161,6 +164,7 @@ async function runProdSmokeTest() {
       action: 'uploadImages',
       adminUserId: ADMIN_UID,
       adminToken: ADMIN_KEY,
+      idToken: PROD_ID_TOKEN,
       data: {
         files: [
           {

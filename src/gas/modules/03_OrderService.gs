@@ -392,6 +392,165 @@
     }
   }
 
+  function isCheckoutFinalizedFields_(rDeliv, rPay, rShip) {
+    if (!rDeliv || !rPay || rPay === '未結帳' || !rShip) return false;
+    return rShip === '已完成結帳' || rShip.includes('出貨') || rShip.includes('已送達') ||
+      rShip.includes('完成取貨') || rShip.includes('結案') || rShip === '缺貨斷貨' || rShip.includes('取消');
+  }
+
+  function writeChunkedProp_(props, key, jsonStr) {
+    // GAS ScriptProperty 單鍵上限為 9 KB (UTF-8 bytes)；UTF-8 單字元最多 4 bytes，2000 字元 <= 8000 bytes 絕對安全
+    const CHUNK_SIZE = 2000;
+    const writtenKeys = [];
+    try {
+      deleteChunkedProp_(props, key);
+      if (jsonStr.length <= CHUNK_SIZE) {
+        props.setProperty(key, jsonStr);
+        return;
+      }
+      const count = Math.ceil(jsonStr.length / CHUNK_SIZE);
+      for (let c = 0; c < count; c++) {
+        const ck = key + '_c' + c;
+        props.setProperty(ck, jsonStr.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE));
+        writtenKeys.push(ck);
+      }
+      props.setProperty(key, JSON.stringify({ __chunked: true, count: count }));
+    } catch (e) {
+      writtenKeys.forEach(ck => { try { props.deleteProperty(ck); } catch (de) { } });
+      try { props.deleteProperty(key); } catch (de) { }
+      throw e;
+    }
+  }
+
+  function readChunkedProp_(props, key) {
+    const raw = props.getProperty(key);
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.__chunked === true && Number(parsed.count) > 0) {
+        let joined = '';
+        for (let c = 0; c < Number(parsed.count); c++) {
+          const part = props.getProperty(key + '_c' + c);
+          if (part === null || part === undefined) return '';
+          joined += part;
+        }
+        return joined;
+      }
+    } catch (e) { }
+    return raw;
+  }
+
+  function deleteChunkedProp_(props, key) {
+    try {
+      const raw = props.getProperty(key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.__chunked === true && Number(parsed.count) > 0) {
+            for (let c = 0; c < Number(parsed.count); c++) {
+              try { props.deleteProperty(key + '_c' + c); } catch (de) { }
+            }
+          }
+        } catch (e) { }
+      }
+      props.deleteProperty(key);
+    } catch (e) { }
+  }
+
+  function reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, excludeCoTxKey) {
+    const coPendingUserKey = 'CO_PENDING_' + userId;
+    const pendingRaw = readChunkedProp_(props, coPendingUserKey);
+    if (!pendingRaw) return false;
+    const pendingTx = JSON.parse(pendingRaw);
+    if (excludeCoTxKey && pendingTx && pendingTx.coTxKey === excludeCoTxKey) {
+      return false;
+    }
+    const pCid = pendingTx && pendingTx.checkoutId ? String(pendingTx.checkoutId).trim() : '';
+    const pSnap = pendingTx && pendingTx.snap ? pendingTx.snap : null;
+    const pOrderIds = pSnap ? Object.keys(pSnap) : (Array.isArray(pendingTx && pendingTx.orderIds) ? pendingTx.orderIds : []);
+    const pOutSet = new Set(Array.isArray(pendingTx && pendingTx.outOrderIds) ? pendingTx.outOrderIds : []);
+    const pLastFive = pendingTx && pendingTx.lastFive ? String(pendingTx.lastFive).trim() : '';
+    if (!pCid || pOrderIds.length === 0) return false;
+
+    const txIndices = [];
+    let hasUnboundOrIncomplete = false;
+    let hasAdvanced = false;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][2] || '').trim() === userId) {
+        const oid = String(rows[i][0] || '').trim();
+        if (pOrderIds.includes(oid)) {
+          txIndices.push(i);
+          const rCid = String(rows[i][21] || '').trim();
+          const rDeliv = String(rows[i][14] || '').trim();
+          const rPay = String(rows[i][16] || '').trim();
+          const rShip = String(rows[i][18] || '').trim();
+          const rLast5 = String(rows[i][17] || '').replace(/^'/, '').trim();
+          const isZeroArch = pOutSet.has(oid) && rShip === '已完成取貨(缺貨免付)';
+          const isCheckoutPayReport = Boolean(pLastFive) && rPay === '已回報待對帳' && rLast5 === pLastFive;
+          if (rShip.includes('出貨') || rShip.includes('已送達') || (!isZeroArch && rShip.includes('完成取貨')) || rShip.includes('結案') || rPay === '已付款' || (!isCheckoutPayReport && rPay.includes('對帳'))) {
+            hasAdvanced = true;
+          }
+          if (rCid !== pCid || !isCheckoutFinalizedFields_(rDeliv, rPay, rShip)) {
+            hasUnboundOrIncomplete = true;
+          }
+        }
+      }
+    }
+
+    if (!hasUnboundOrIncomplete || hasAdvanced) {
+      deleteChunkedProp_(props, coPendingUserKey);
+      if (pendingTx.coTxKey) { try { props.deleteProperty(pendingTx.coTxKey); } catch (e) { } }
+      return false;
+    }
+
+    if (txIndices.length > 0) {
+      txIndices.forEach(idx => {
+        const oid = String(rows[idx][0] || '').trim();
+        const s = pSnap && pSnap[oid] ? pSnap[oid] : null;
+        const origFee = s ? s.k : 0;
+        const origTot = s ? s.l : (Number(rows[idx][9]) || 0);
+        const origName = s ? s.m : '';
+        const origPhone = s ? s.n : '';
+        const origDeliv = s ? s.o : '[待出貨結帳填寫]';
+        const origPay = s ? s.q : '未結帳';
+        const origShip = s ? s.s : (pOutSet.has(oid) ? '缺貨斷貨' : '採購成功');
+        rows[idx][10] = origFee;
+        rows[idx][11] = origTot;
+        rows[idx][12] = origName;
+        rows[idx][13] = origPhone;
+        rows[idx][14] = origDeliv;
+        rows[idx][16] = origPay;
+        rows[idx][18] = origShip;
+        rows[idx][21] = '';
+        orderSheet.getRange(idx + 1, 11, 1, 5).setValues([[origFee, origTot, origName, origPhone, origDeliv]]);
+        if (s && Object.prototype.hasOwnProperty.call(s, 'p')) {
+          rows[idx][15] = s.p;
+          orderSheet.getRange(idx + 1, 16).setValue(s.p);
+        }
+        orderSheet.getRange(idx + 1, 17).setValue(origPay);
+        if (s && Object.prototype.hasOwnProperty.call(s, 'r')) {
+          rows[idx][17] = s.r;
+          orderSheet.getRange(idx + 1, 18).setValue(s.r);
+        }
+        orderSheet.getRange(idx + 1, 19).setValue(origShip);
+        orderSheet.getRange(idx + 1, 22).setValue('');
+        if (s && Object.prototype.hasOwnProperty.call(s, 'w')) {
+          rows[idx][22] = s.w;
+          orderSheet.getRange(idx + 1, 23).setValue(s.w);
+        }
+        if (s && Object.prototype.hasOwnProperty.call(s, 'x')) {
+          rows[idx][23] = s.x;
+          orderSheet.getRange(idx + 1, 24).setValue(s.x);
+        }
+      });
+      SpreadsheetApp.flush();
+      deleteChunkedProp_(props, coPendingUserKey);
+      if (pendingTx.coTxKey) { try { props.deleteProperty(pendingTx.coTxKey); } catch (e) { } }
+      return true;
+    }
+    return false;
+  }
+
 /**
   * 2. 回國出貨合併結帳處理（計算 6 大配送方式運費、統一寫入收件人與地址）
   */
@@ -412,38 +571,160 @@
       const custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMERS);
       if (!orderSheet) return { success: false, message: '訂單表不存在' };
 
-      const rows = orderSheet.getDataRange().getValues();
+      let rows = orderSheet.getDataRange().getValues();
 
       // 生成本次合併結帳專屬結帳編號 (CO = Checkout Order)
       const now = new Date();
       const timeStr = Utilities.formatDate(now, 'Asia/Taipei', 'yyMMddHHmmss');
       const randomSuffix = Math.floor(100 + Math.random() * 900);
-      const checkoutId = 'CO' + timeStr + randomSuffix;
+      let checkoutId = 'CO' + timeStr + randomSuffix;
 
-      const targetIds = (Array.isArray(checkoutData.orderIds) && checkoutData.orderIds.length > 0)
-        ? checkoutData.orderIds.map(String)
-        : null;
+      const MAX_CHECKOUT_ORDERS = 200;
+      let targetIds = null;
+      let coTxKey = '';
+      let coPendingUserKey = 'CO_PENDING_' + userId;
+      let resumingPartialTx = false;
+      if (checkoutData.orderIds !== undefined) {
+        if (!Array.isArray(checkoutData.orderIds) || checkoutData.orderIds.length === 0) {
+          return { success: false, message: '請選擇至少一筆有效訂單進行結帳' };
+        }
+        const cleanedIds = Array.from(new Set(checkoutData.orderIds.map(id => String(id || '').trim()).filter(Boolean)));
+        if (cleanedIds.length === 0) {
+          return { success: false, message: '請選擇至少一筆有效訂單進行結帳' };
+        }
+        if (cleanedIds.length > MAX_CHECKOUT_ORDERS) {
+          return { success: false, message: `單次結帳最多僅支援 ${MAX_CHECKOUT_ORDERS} 筆訂單` };
+        }
+        targetIds = cleanedIds;
+        try {
+          const txDigest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userId + '|' + targetIds.slice().sort().join(','));
+          coTxKey = 'co_tx_' + Utilities.base64EncodeWebSafe(txDigest).slice(0, 56);
+        } catch (digestErr) { }
+      }
 
-      // 🛡️ 冪等性檢查：若指定之 orderIds 全數已綁定同一張結帳單號 (網路重送或連點)，直接回傳既有結帳單號不重複寫入
+      const props = PropertiesService.getScriptProperties();
+      try {
+        reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, coTxKey);
+      } catch (preRecErr) {
+        console.warn('結帳前協調未完成交易失敗:', preRecErr);
+      }
+
+      // 🛡️ 冪等性檢查：若指定之 orderIds 全數已綁定同一張非空結帳單號 (網路重送或連點)，直接回傳既有結帳單號與完整明細不重複寫入
       if (targetIds && targetIds.length > 0) {
         const matchedCheckoutIds = new Set();
         let matchedRowCount = 0;
+        let rowsWithCo = 0;
         for (let r = 1; r < rows.length; r++) {
           if (rows[r][2] !== userId) continue;
           const oid = String(rows[r][0] || '').trim();
           if (targetIds.includes(oid)) {
             matchedRowCount++;
             const existingCo = String(rows[r][21] || '').trim();
-            if (existingCo) matchedCheckoutIds.add(existingCo);
+            if (existingCo) {
+              rowsWithCo++;
+              matchedCheckoutIds.add(existingCo);
+            }
           }
         }
-        if (matchedRowCount === targetIds.length && matchedCheckoutIds.size === 1) {
+        if (matchedRowCount === targetIds.length && rowsWithCo === targetIds.length && matchedCheckoutIds.size === 1) {
           const existingId = Array.from(matchedCheckoutIds)[0];
+          let existingFee = 0;
+          let existingTotal = 0;
+          let existingMemberCount = 0;
+          let existingSuccessfulCount = 0;
+          let hasExtraOrderInCo = false;
+          let hasIncompleteFields = false;
+          let existingMethodName = '';
+          const existingOrderResults = {};
+          for (let r = 1; r < rows.length; r++) {
+            if (rows[r][2] === userId && String(rows[r][21] || '').trim() === existingId) {
+              existingMemberCount++;
+              const rowOid = String(rows[r][0] || '').trim();
+              if (!targetIds.includes(rowOid)) {
+                hasExtraOrderInCo = true;
+              }
+              const rowShip = String(rows[r][18] || '').trim();
+              const rowPay = String(rows[r][16] || '').trim();
+              const rowDeliv = String(rows[r][14] || '').trim();
+              const rowFee = Number(rows[r][10]) || 0;
+              const rowTot = Number(rows[r][11]) || 0;
+              if (!isCheckoutFinalizedFields_(rowDeliv, rowPay, rowShip)) {
+                hasIncompleteFields = true;
+              }
+              const isRowOut = rowShip.includes('缺貨') || rowShip.includes('斷貨') || rowShip.includes('取消') || rowPay.includes('免付款');
+              if (!isRowOut) existingSuccessfulCount++;
+              if (!existingMethodName) {
+                const dMatch = rowDeliv.match(/^\[([^\]]+)\]/);
+                if (dMatch && dMatch[1]) existingMethodName = dMatch[1].trim();
+              }
+              if (rowOid) {
+                existingOrderResults[rowOid] = {
+                  shippingStatus: rowShip,
+                  paymentStatus: rowPay,
+                  shippingFee: rowFee,
+                  totalAmount: rowTot
+                };
+              }
+              existingFee = Math.max(existingFee, rowFee);
+              existingTotal += rowTot;
+            }
+          }
+          if (hasExtraOrderInCo || existingMemberCount !== targetIds.length) {
+            return {
+              success: false,
+              message: '所選訂單所屬結帳批次不完整，請重新整理頁面確認最新結帳明細！'
+            };
+          }
+          if (hasIncompleteFields) {
+            checkoutId = existingId;
+            resumingPartialTx = true;
+          } else {
+            // 整批欄位皆已完整寫入：清除任何殘留之交易標記並直接回傳冪等成功
+            if (coTxKey) {
+              try { PropertiesService.getScriptProperties().deleteProperty(coTxKey); } catch (e) { }
+            }
+            deleteChunkedProp_(PropertiesService.getScriptProperties(), coPendingUserKey);
+            return {
+              success: true,
+              idempotent: true,
+              message: '此批訂單已完成結帳，為您直接導向結帳結果！',
+              checkoutId: existingId,
+              shippingFee: existingFee,
+              totalAmount: existingTotal,
+              successfulCount: existingSuccessfulCount,
+              shippingMethodName: existingMethodName,
+              orderResults: existingOrderResults
+            };
+          }
+        }
+        if (!resumingPartialTx && rowsWithCo > 0) {
+          const singleCo = matchedCheckoutIds.size === 1 ? Array.from(matchedCheckoutIds)[0] : '';
+          let canResumePartial = false;
+          if (singleCo && coTxKey) {
+            try {
+              const txRaw = PropertiesService.getScriptProperties().getProperty(coTxKey);
+              if (txRaw) {
+                const txObj = JSON.parse(txRaw);
+                if (txObj && txObj.checkoutId === singleCo) {
+                  canResumePartial = true;
+                }
+              }
+            } catch (txReadErr) { }
+          }
+          if (canResumePartial) {
+            checkoutId = singleCo;
+            resumingPartialTx = true;
+          } else {
+            return {
+              success: false,
+              message: '所選訂單中部分項目已完成結帳，請重新整理頁面後再試'
+            };
+          }
+        }
+        if (matchedRowCount !== targetIds.length) {
           return {
-            success: true,
-            idempotent: true,
-            message: '此批訂單已完成結帳，為您直接導向結帳結果！',
-            checkoutId: existingId
+            success: false,
+            message: '所選訂單中部分項目不存在或無法結帳，請重新整理頁面後再試'
           };
         }
       }
@@ -460,13 +741,30 @@
 
       const orderId = String(row[0] || '').trim();
       const shipStatus = String(row[18] || '').trim();
+      const rowCo = String(row[21] || '').trim();
+      const payStatus = String(row[16] || '').trim();
+      const isResumingRow = resumingPartialTx && rowCo === checkoutId;
 
-      // 嚴格排除已經完成取貨結案的歷史訂單
-      const isAlreadyFinished = shipStatus.includes('完成取貨') || shipStatus.includes('結案');
+      const isOut = shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消') || payStatus.includes('免付款');
+      if (isResumingRow) {
+        const isZeroValueArchiveRow = isOut && shipStatus === '已完成取貨(缺貨免付)';
+        const reqLastFive = String(checkoutData.lastFive || '').trim();
+        const rowLastFive = String(row[17] || '').replace(/^'/, '').trim();
+        const isResumableCheckoutPay = Boolean(reqLastFive) && payStatus === '已回報待對帳' && rowLastFive === reqLastFive;
+        const hasAdvancedFulfillment = shipStatus.includes('出貨') || shipStatus.includes('已送達') ||
+          (!isZeroValueArchiveRow && shipStatus.includes('完成取貨')) || shipStatus.includes('結案') ||
+          payStatus === '已付款' || (!isResumableCheckoutPay && payStatus.includes('對帳'));
+        if (hasAdvancedFulfillment) {
+          return { success: false, message: '該結帳批次已進入出貨或對帳流程，無法續寫覆蓋，請重新整理頁面確認最新狀態！' };
+        }
+      }
+
+      // 嚴格排除已經完成取貨結案的歷史訂單 (續寫同一未完成交易之純缺貨歸檔列除外)
+      const isAlreadyFinished = !isResumingRow && (shipStatus.includes('完成取貨') || shipStatus.includes('結案'));
       if (isAlreadyFinished) continue;
 
-      // 嚴格排除已經結過帳的訂單 (已有結帳編號或狀態為已完成結帳待出貨)
-      const hasAlreadyCheckout = Boolean(row[21]) || shipStatus.includes('已完成結帳') || shipStatus.includes('出貨');
+      // 嚴格排除已經結過帳的訂單 (續寫同一未完成交易之列除外)
+      const hasAlreadyCheckout = !isResumingRow && (Boolean(rowCo) || shipStatus.includes('已完成結帳') || shipStatus.includes('出貨'));
       if (hasAlreadyCheckout) continue;
 
       // 若前端有指定訂單清單，比對 orderId；若無指定，則納入所有尚未結案的當期商品
@@ -476,9 +774,8 @@
 
       const rowIndex = i + 1;
 
-      // 嚴格區分：缺貨斷貨、採購成功、連線登記
-      const isOut = shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消');
-      const isProcured = !isOut && (shipStatus.includes('成功') || shipStatus.includes('採買') || shipStatus.includes('通知'));
+      // 嚴格區分：缺貨斷貨/免付款、採購成功、連線登記
+      const isProcured = !isOut && (isResumingRow || shipStatus.includes('成功') || shipStatus.includes('採買') || shipStatus.includes('通知'));
       const isRegistering = !isOut && !isProcured;
 
       if (isRegistering) {
@@ -496,6 +793,17 @@
       }
     }
 
+    if (batchIndices.length > MAX_CHECKOUT_ORDERS) {
+      return { success: false, message: `單次結帳最多僅支援 ${MAX_CHECKOUT_ORDERS} 筆訂單` };
+    }
+
+    if (targetIds && pendingRegisterOrders.length === 0 && batchIndices.length !== targetIds.length) {
+      return {
+        success: false,
+        message: '所選訂單中部分項目已出貨、結案或狀態不符，請重新整理頁面後再試'
+      };
+    }
+
     // 核心業務規則：若訂單中有任何一件商品仍處於「連線登記」，嚴禁結帳！
     if (pendingRegisterOrders.length > 0) {
       return {
@@ -506,6 +814,13 @@
 
     if (batchIndices.length === 0) {
       return { success: false, message: '目前沒有待出貨結帳的連線商品！' };
+    }
+
+    if (checkoutData.expectZeroValueArchival === true && successfulIndices.length > 0) {
+      return {
+        success: false,
+        message: '部分商品採購狀態已更新為採購成功，請重新整理頁面確認金額並填寫收件資訊後再送出結帳！'
+      };
     }
 
     // 計算運費 (6 大配送方式規則，動態連動系統設定表)
@@ -558,16 +873,28 @@
       shippingFee = feeBlackcat;
       isPrepay = true;
     } else {
-      shippingFee = Number(checkoutData.shippingFee) || 0;
+      return { success: false, message: '不支援的配送方式：' + String(method || '') };
     }
 
+    if (successfulIndices.length === 0) {
+      shippingFee = 0;
+    }
     const finalTotalAmount = goodsTotal + shippingFee;
     const payStatus = isPrepay ? '待付款' : '貨到付款待出貨';
     const orderStatus = '已完成結帳';
-    const deliveryInfo = `[${methodName}] ${checkoutData.recipientAddress || ''}`;
+    const deliveryInfo = sanitizeSheetCell(`[${methodName}] ${checkoutData.recipientAddress || ''}`);
 
-    // 確保 24 欄與 13 欄擴充欄位存在
+    // 確保 24 欄與 13 欄擴充欄位存在（含動態拓寬與表頭防呆）
     ensureOrderAndCustomerSchema(ss, orderSheet, custSheet);
+    if (orderSheet.getMaxColumns() < 24) {
+      orderSheet.insertColumnsAfter(orderSheet.getMaxColumns(), 24 - orderSheet.getMaxColumns());
+    }
+    if (String(orderSheet.getRange(1, 23).getValue() || '').trim() === '') {
+      orderSheet.getRange(1, 23).setValue('真實姓名');
+    }
+    if (String(orderSheet.getRange(1, 24).getValue() || '').trim() === '') {
+      orderSheet.getRange(1, 24).setValue('會員電話');
+    }
 
     // 反查會員本人登記之真實姓名與電話，確保寫入 W 欄與 X 欄
     let memberRealName = '';
@@ -583,74 +910,152 @@
       }
     }
 
-    // 1. 更新所有採購成功列：第一筆記單筆運費，其餘記 0，寫入同一結帳編號 (第22欄)
+    const orderResults = {};
+    const successfulSet = new Set(successfulIndices);
+    const recipientPhoneFormatted = formatPhoneAsText(checkoutData.recipientPhone);
+    const memberPhoneFormatted = memberPhone ? formatPhoneAsText(memberPhone) : '';
+    const lastFiveFormatted = checkoutData.lastFive ? ("'" + String(checkoutData.lastFive).trim()) : '';
+
+    const resolvedOrderIds = batchIndices.map(rIdx => String(rows[rIdx - 1][0] || '').trim()).filter(Boolean);
+    if (!coTxKey && resolvedOrderIds.length > 0) {
+      try {
+        const txDigest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userId + '|' + resolvedOrderIds.slice().sort().join(','));
+        coTxKey = 'co_tx_' + Utilities.base64EncodeWebSafe(txDigest).slice(0, 56);
+      } catch (digestErr) { }
+    }
+    const hasExistingPendingSnap = resumingPartialTx && Boolean(readChunkedProp_(props, coPendingUserKey));
+    if (coTxKey && !hasExistingPendingSnap) {
+      try {
+        const outOrderIds = outOfStockIndices.map(rIdx => String(rows[rIdx - 1][0] || '').trim()).filter(Boolean);
+        const snap = {};
+        batchIndices.forEach(rIdx => {
+          const rArr = rows[rIdx - 1];
+          const oid = String(rArr[0] || '').trim();
+          if (!oid) return;
+          const isSucc = successfulSet.has(rIdx);
+          const itemSnap = {
+            k: Number(rArr[10]) || 0,
+            l: Number(rArr[11]) || 0,
+            m: String(rArr[12] || ''),
+            n: String(rArr[13] || ''),
+            o: String(rArr[14] || ''),
+            q: String(rArr[16] || ''),
+            s: String(rArr[18] || '')
+          };
+          if (isSucc && checkoutData.note) {
+            itemSnap.p = String(rArr[15] || '');
+          }
+          if (isSucc && lastFiveFormatted) {
+            itemSnap.r = String(rArr[17] || '');
+          }
+          if (!String(rArr[22] || '').trim() && memberRealName) {
+            itemSnap.w = '';
+          }
+          if (!String(rArr[23] || '').trim() && memberPhoneFormatted) {
+            itemSnap.x = '';
+          }
+          snap[oid] = itemSnap;
+        });
+        props.setProperty(coTxKey, JSON.stringify({ checkoutId: checkoutId, ts: Date.now() }));
+        writeChunkedProp_(props, coPendingUserKey, JSON.stringify({
+          checkoutId: checkoutId,
+          coTxKey: coTxKey,
+          outOrderIds: outOrderIds,
+          lastFive: String(checkoutData.lastFive || '').trim(),
+          snap: snap
+        }));
+      } catch (txWriteErr) {
+        try { props.deleteProperty(coTxKey); } catch (ce) { }
+        deleteChunkedProp_(props, coPendingUserKey);
+        return { success: false, message: '系統交易紀錄暫時無法寫入，請稍候重試！' };
+      }
+    }
+
+    // 準備連續列區間整批寫入緩衝，大幅降低試算表 API 往返次數並避免部分寫入中斷
+    const rowWriteMap = {};
+    const outShipStatus = successfulIndices.length === 0 ? '已完成取貨(缺貨免付)' : '缺貨斷貨';
+
     for (let idx = 0; idx < successfulIndices.length; idx++) {
       const r = successfulIndices[idx];
-      const sub = Number(orderSheet.getRange(r, 10).getValue()) || 0;
+      const rowArr = rows[r - 1];
+      const oid = String(rowArr[0] || '').trim();
+      const sub = Number(rowArr[9]) || 0;
       const fee = (idx === 0) ? shippingFee : 0; // 只有第一張帶運費
       const tot = sub + fee;
+      const effPayStatus = checkoutData.lastFive ? '已回報待對帳' : payStatus;
 
-      orderSheet.getRange(r, 11).setValue(fee); // 運費
-      orderSheet.getRange(r, 12).setValue(tot); // 總額
-      orderSheet.getRange(r, 13).setValue(checkoutData.recipientName || '');
-      orderSheet.getRange(r, 14).setValue(formatPhoneAsText(checkoutData.recipientPhone));
-      orderSheet.getRange(r, 15).setValue(deliveryInfo);
-      if (checkoutData.note) {
-        orderSheet.getRange(r, 16).setValue(checkoutData.note);
-      }
-      
-      // 若填寫了匯款後五碼，直接記錄並切換為已回報待對帳
-      if (checkoutData.lastFive) {
-        orderSheet.getRange(r, 17).setValue('已回報待對帳');
-        orderSheet.getRange(r, 18).setValue("'" + String(checkoutData.lastFive).trim());
-      } else {
-        orderSheet.getRange(r, 17).setValue(payStatus);
-      }
-      orderSheet.getRange(r, 19).setValue(orderStatus);
-      orderSheet.getRange(r, 22).setValue(checkoutId); // 第 22 欄：結帳編號
+      rowWriteMap[r] = {
+        ko: [fee, tot, checkoutData.recipientName || '', recipientPhoneFormatted, deliveryInfo],
+        pay: effPayStatus,
+        ship: orderStatus,
+        co: checkoutId
+      };
+      if (checkoutData.note) orderSheet.getRange(r, 16).setValue(checkoutData.note);
+      if (lastFiveFormatted) orderSheet.getRange(r, 18).setValue(lastFiveFormatted);
+      if (!String(rowArr[22] || '').trim() && memberRealName) orderSheet.getRange(r, 23).setValue(memberRealName);
+      if (!String(rowArr[23] || '').trim() && memberPhoneFormatted) orderSheet.getRange(r, 24).setValue(memberPhoneFormatted);
 
-      // 同步/維持會員本人真實姓名 (第 23 欄 W) 與會員電話 (第 24 欄 X)
-      try {
-        const existingW = String(orderSheet.getRange(r, 23).getValue() || '').trim();
-        const existingX = String(orderSheet.getRange(r, 24).getValue() || '').trim();
-        if (!existingW && memberRealName) {
-          orderSheet.getRange(r, 23).setValue(memberRealName);
-        }
-        if (!existingX && memberPhone) {
-          orderSheet.getRange(r, 24).setValue(formatPhoneAsText(memberPhone));
-        }
-      } catch (e) {}
+      if (oid) {
+        orderResults[oid] = { shippingStatus: orderStatus, paymentStatus: effPayStatus, shippingFee: fee, totalAmount: tot };
+      }
     }
 
-    // 2. 更新缺貨/斷貨/取消列：同樣綁定同一結帳編號，運費為0，總額為0，標記免付款，結算時排除
     for (let i = 0; i < batchIndices.length; i++) {
       const r = batchIndices[i];
-      if (successfulIndices.includes(r)) continue;
+      if (successfulSet.has(r)) continue;
+      const rowArr = rows[r - 1];
+      const oid = String(rowArr[0] || '').trim();
 
-      orderSheet.getRange(r, 11).setValue(0); // 運費 0
-      orderSheet.getRange(r, 12).setValue(0); // 應付總額 0 (缺貨免付)
-      orderSheet.getRange(r, 13).setValue(checkoutData.recipientName || '');
-      orderSheet.getRange(r, 14).setValue(formatPhoneAsText(checkoutData.recipientPhone));
-      orderSheet.getRange(r, 15).setValue(deliveryInfo);
-      orderSheet.getRange(r, 17).setValue('免付款(缺貨取消)');
-      orderSheet.getRange(r, 19).setValue('缺貨斷貨');
-      orderSheet.getRange(r, 22).setValue(checkoutId); // 第 22 欄：同樣綁定本批結帳編號！
+      rowWriteMap[r] = {
+        ko: [0, 0, checkoutData.recipientName || '', recipientPhoneFormatted, deliveryInfo],
+        pay: '免付款(缺貨取消)',
+        ship: outShipStatus,
+        co: checkoutId
+      };
+      if (!String(rowArr[22] || '').trim() && memberRealName) orderSheet.getRange(r, 23).setValue(memberRealName);
+      if (!String(rowArr[23] || '').trim() && memberPhoneFormatted) orderSheet.getRange(r, 24).setValue(memberPhoneFormatted);
 
-      // 同步/維持會員本人真實姓名 (第 23 欄 W) 與會員電話 (第 24 欄 X)
-      try {
-        const existingW = String(orderSheet.getRange(r, 23).getValue() || '').trim();
-        const existingX = String(orderSheet.getRange(r, 24).getValue() || '').trim();
-        if (!existingW && memberRealName) {
-          orderSheet.getRange(r, 23).setValue(memberRealName);
-        }
-        if (!existingX && memberPhone) {
-          orderSheet.getRange(r, 24).setValue(formatPhoneAsText(memberPhone));
-        }
-      } catch (e) {}
+      if (oid) {
+        orderResults[oid] = { shippingStatus: outShipStatus, paymentStatus: '免付款(缺貨取消)', shippingFee: 0, totalAmount: 0 };
+      }
     }
 
-    // 更新顧客歸戶 (更新最近包裹收件人姓名/電話與常用地址，嚴格不覆蓋會員真實姓名與會員電話)
-    if (custSheet) {
+    // 依連續列區間執行批次 setValues (K..O, Q, S, V)
+    const sortedRows = Object.keys(rowWriteMap).map(Number).sort((a, b) => a - b);
+    let runStart = 0;
+    while (runStart < sortedRows.length) {
+      let runEnd = runStart;
+      while (runEnd + 1 < sortedRows.length && sortedRows[runEnd + 1] === sortedRows[runEnd] + 1) {
+        runEnd++;
+      }
+      const startRowNum = sortedRows[runStart];
+      const runLen = runEnd - runStart + 1;
+      const koValues = [];
+      const payValues = [];
+      const shipValues = [];
+      const coValues = [];
+      for (let k = runStart; k <= runEnd; k++) {
+        const entry = rowWriteMap[sortedRows[k]];
+        koValues.push(entry.ko);
+        payValues.push([entry.pay]);
+        shipValues.push([entry.ship]);
+        coValues.push([entry.co]);
+      }
+      // 先寫入 V 欄 (checkoutId) 建立持久化交易關聯，再寫入 K..O、Q、S 欄，杜絕無單號孤兒訂單
+      orderSheet.getRange(startRowNum, 22, runLen, 1).setValues(coValues);
+      orderSheet.getRange(startRowNum, 11, runLen, 5).setValues(koValues);
+      orderSheet.getRange(startRowNum, 17, runLen, 1).setValues(payValues);
+      orderSheet.getRange(startRowNum, 19, runLen, 1).setValues(shipValues);
+      runStart = runEnd + 1;
+    }
+    SpreadsheetApp.flush();
+    if (coTxKey) {
+      try { PropertiesService.getScriptProperties().deleteProperty(coTxKey); } catch (txClearErr) { }
+    }
+    deleteChunkedProp_(props, coPendingUserKey);
+
+    // 更新顧客歸戶 (更新最近包裹收件人姓名/電話與常用地址，嚴格不覆蓋會員真實姓名與會員電話；純缺貨 0 元歸檔不寫入佔位資訊)
+    if (custSheet && successfulIndices.length > 0) {
       updateCustomerRecipientInfo(custSheet, userId, checkoutData.recipientName, checkoutData.recipientPhone, deliveryInfo);
     }
 
@@ -699,7 +1104,8 @@
       totalAmount: finalTotalAmount,
       isPrepay: isPrepay,
       shippingMethod: method,
-      shippingMethodName: checkoutData.shippingMethodName
+      shippingMethodName: checkoutData.shippingMethodName,
+      orderResults: orderResults
     };
     } finally {
       lock.releaseLock();
@@ -719,36 +1125,179 @@
     const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
     if (!orderSheet) return { success: false, message: '訂單表不存在' };
 
-    const rows = orderSheet.getDataRange().getValues();
-    let updatedCount = 0;
-
     const payMethod = data.payMethod || '中國信託轉帳';
     const transferTime = data.transferTime || Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy/MM/dd HH:mm');
     const lastFive = data.lastFiveDigits ? "'" + String(data.lastFiveDigits).trim() : '';
 
-    for (let i = 1; i < rows.length; i++) {
-      const shipStatus = String(rows[i][18] || '').trim();
-      // 嚴格排除缺貨斷貨、已取消商品
-      if (shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消')) continue;
-
-      // 🔐 訂單歸屬驗證：僅允許更新「本人 userId」名下之訂單，杜絕僅憑 orderId 竄改他人付款狀態
-      if (String(rows[i][2] || '').trim() !== reqUserId) continue;
-
-      const isTarget = (data.orderId && String(rows[i][0] || '').trim() === String(data.orderId).trim()) ||
-                      (!data.orderId && (rows[i][16] === '待付款' || rows[i][16] === '已回報待對帳' || shipStatus === '已完成結帳待出貨'));
-      if (isTarget) {
-        const rowIndex = i + 1;
-        orderSheet.getRange(rowIndex, 17).setValue('對帳中，待出貨'); // 付款狀態
-        if (lastFive) {
-          orderSheet.getRange(rowIndex, 18).setValue(lastFive);       // 匯款後五碼
+    const hasExplicitTargets = (data.checkoutIds !== undefined || data.orderIds !== undefined || data.orderTargets !== undefined);
+    const targetCheckoutIdSet = Array.isArray(data.checkoutIds)
+      ? new Set(data.checkoutIds.map(id => String(id || '').trim()).filter(Boolean))
+      : new Set();
+    const targetOrderIdSet = Array.isArray(data.orderIds)
+      ? new Set(data.orderIds.map(id => String(id || '').trim()).filter(Boolean))
+      : new Set();
+    const targetOrderCheckoutMap = new Map();
+    if (data.orderTargets !== undefined) {
+      if (!Array.isArray(data.orderTargets)) {
+        return { success: false, message: '付款回報目標清單格式無效，請重新整理頁面後再試' };
+      }
+      data.orderTargets.forEach(t => {
+        if (t && typeof t === 'object') {
+          const oid = String(t.orderId || '').trim();
+          const cid = String(t.checkoutId || '').trim();
+          if (oid) targetOrderCheckoutMap.set(oid, cid);
         }
-        orderSheet.getRange(rowIndex, 19).setValue('已完成結帳');     // 採購/出貨狀態維持已完成結帳 (對齊下拉選單)
+      });
+    }
+    if (hasExplicitTargets) {
+      if ((data.checkoutIds !== undefined && !Array.isArray(data.checkoutIds)) ||
+          (data.orderIds !== undefined && !Array.isArray(data.orderIds)) ||
+          (targetCheckoutIdSet.size === 0 && targetOrderIdSet.size === 0 && targetOrderCheckoutMap.size === 0)) {
+        return { success: false, message: '請指定至少一筆有效的結帳或訂單編號進行付款回報' };
+      }
+    }
 
-        // 處理備註記錄：匯款方式、轉帳時間與備註
-        const noteText = `[付款回報: ${payMethod}] 時間: ${transferTime}` + (data.note ? ` 備註: ${data.note}` : '');
-        orderSheet.getRange(rowIndex, 20).setValue(noteText);
+    let updatedCount = 0;
+    const lock = LockService.getScriptLock();
+    let hasLock = false;
+    try {
+      hasLock = lock.tryLock(10000);
+      if (!hasLock) {
+        return { success: false, message: '系統忙碌中，請稍候再試！' };
+      }
 
-        updatedCount++;
+      let rows = orderSheet.getDataRange().getValues();
+      const matchedRowIndices = [];
+      const foundCheckoutIds = new Set();
+      const foundOrderIds = new Set();
+      let serverMatchedAmount = 0;
+
+      let payTxKey = '';
+      let hasResumablePayTx = false;
+      if (hasExplicitTargets) {
+        try {
+          const sigSrc = [
+            reqUserId,
+            Array.from(targetCheckoutIdSet).sort().join(','),
+            Array.from(targetOrderIdSet).sort().join(','),
+            String(data.lastFiveDigits || '').trim(),
+            String(data.transferTime || '').trim(),
+            String(data.expectedAmount || '')
+          ].join('|');
+          const pDigest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sigSrc);
+          payTxKey = 'PAY_TX_' + Utilities.base64EncodeWebSafe(pDigest).slice(0, 56);
+          hasResumablePayTx = Boolean(PropertiesService.getScriptProperties().getProperty(payTxKey));
+        } catch (pTxErr) { }
+      }
+      const reqLastFiveRaw = String(data.lastFiveDigits || '').trim();
+
+      for (let i = 1; i < rows.length; i++) {
+        const shipStatus = String(rows[i][18] || '').trim();
+        // 嚴格排除缺貨斷貨、已取消商品
+        if (shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消')) continue;
+
+        // 🔐 訂單歸屬驗證：僅允許更新「本人 userId」名下之訂單，杜絕僅憑 orderId 竄改他人付款狀態
+        if (String(rows[i][2] || '').trim() !== reqUserId) continue;
+
+        const rowOrderId = String(rows[i][0] || '').trim();
+        const rowCheckoutId = String(rows[i][21] || '').trim();
+        const paySt = String(rows[i][16] || '').trim();
+        const rowLastFiveRaw = String(rows[i][17] || '').replace(/^'/, '').trim();
+        const deliveryStr = String(rows[i][14] || '').trim();
+        const methodMatch = deliveryStr.match(/^\[([^\]]+)\]/);
+        const deliveryMethodPart = methodMatch ? methodMatch[1] : deliveryStr;
+        const isResumingSamePayRow = hasResumablePayTx && paySt === '對帳中，待出貨' && (!reqLastFiveRaw || rowLastFiveRaw === reqLastFiveRaw);
+        const isCodOrSettled = paySt === '已付款' || (!isResumingSamePayRow && paySt.includes('對帳')) || paySt.includes('貨到付款') || paySt.includes('免付款') || deliveryMethodPart.includes('貨到付款') || deliveryMethodPart.includes('取貨付款');
+        const isPendingPayRow = isResumingSamePayRow || (!isCodOrSettled && (paySt === '待付款' || (!paySt && (shipStatus === '待付款' || shipStatus === '已完成結帳待出貨'))));
+
+        if (hasExplicitTargets) {
+          let matchesOrder = false;
+          if (targetOrderCheckoutMap.size > 0) {
+            if (targetOrderCheckoutMap.has(rowOrderId)) {
+              const expectedCid = targetOrderCheckoutMap.get(rowOrderId);
+              matchesOrder = (expectedCid === rowCheckoutId) &&
+                (!expectedCid || targetCheckoutIdSet.size === 0 || targetCheckoutIdSet.has(rowCheckoutId));
+            }
+          } else if (targetOrderIdSet.size > 0 && targetCheckoutIdSet.size > 0) {
+            matchesOrder = targetOrderIdSet.has(rowOrderId) && targetCheckoutIdSet.has(rowCheckoutId);
+          } else if (targetOrderIdSet.size > 0) {
+            matchesOrder = targetOrderIdSet.has(rowOrderId);
+          } else {
+            matchesOrder = targetCheckoutIdSet.has(rowCheckoutId);
+          }
+          if (isPendingPayRow && matchesOrder) {
+            matchedRowIndices.push(i + 1);
+            if (targetCheckoutIdSet.has(rowCheckoutId)) foundCheckoutIds.add(rowCheckoutId);
+            if (targetOrderIdSet.has(rowOrderId) || targetOrderCheckoutMap.has(rowOrderId)) foundOrderIds.add(rowOrderId);
+            const rowTotal = Number(rows[i][11]);
+            const rowSub = Number(rows[i][9]) || 0;
+            const rowFee = Number(rows[i][10]) || 0;
+            serverMatchedAmount += (Number.isFinite(rowTotal) && rowTotal > 0) ? rowTotal : (rowSub + rowFee);
+          }
+        } else {
+          const isLegacyTarget = (data.orderId && rowOrderId === String(data.orderId).trim() && isPendingPayRow) ||
+            (!data.orderId && isPendingPayRow);
+          if (isLegacyTarget) {
+            matchedRowIndices.push(i + 1);
+          }
+        }
+      }
+
+      if (hasExplicitTargets) {
+        const allCheckoutMatched = Array.from(targetCheckoutIdSet).every(id => foundCheckoutIds.has(id));
+        const allOrderMatched = Array.from(targetOrderIdSet).every(id => foundOrderIds.has(id));
+        const allTargetPairsMatched = Array.from(targetOrderCheckoutMap.keys()).every(id => foundOrderIds.has(id));
+        if (!allCheckoutMatched || !allOrderMatched || !allTargetPairsMatched || matchedRowIndices.length === 0) {
+          return { success: false, message: '部分結帳單或商品狀態已變更或無效，請重新整理頁面確認最新應付金額後再回報付款！' };
+        }
+        if (data.expectedAmount !== undefined && data.expectedAmount !== null && Number.isFinite(Number(data.expectedAmount))) {
+          if (Math.abs(serverMatchedAmount - Number(data.expectedAmount)) > 0.01) {
+            return { success: false, message: '應付金額已變動，請重新整理頁面確認最新應付金額後再回報付款！' };
+          }
+        }
+      }
+
+      if (payTxKey) {
+        try {
+          PropertiesService.getScriptProperties().setProperty(payTxKey, String(Date.now()));
+        } catch (pTxWriteErr) {
+          return { success: false, message: '系統付款交易紀錄暫時無法寫入，請稍候重試！' };
+        }
+      }
+
+      const PRE_SHIP_UPDATABLE_STATUSES = ['', '採購成功', '已完成結帳待出貨', '待付款'];
+      const noteText = `[付款回報: ${payMethod}] 時間: ${transferTime}` + (data.note ? ` 備註: ${data.note}` : '');
+      const sortedPayRows = matchedRowIndices.slice().sort((a, b) => a - b);
+      let payRunStart = 0;
+      while (payRunStart < sortedPayRows.length) {
+        let payRunEnd = payRunStart;
+        while (payRunEnd + 1 < sortedPayRows.length && sortedPayRows[payRunEnd + 1] === sortedPayRows[payRunEnd] + 1) {
+          payRunEnd++;
+        }
+        const startPayRow = sortedPayRows[payRunStart];
+        const payRunLen = payRunEnd - payRunStart + 1;
+        const qrstValues = [];
+        for (let k = payRunStart; k <= payRunEnd; k++) {
+          const rIdx = sortedPayRows[k];
+          const curRow = rows[rIdx - 1];
+          const curShipStatus = String(curRow[18] || '').trim();
+          const newShip = PRE_SHIP_UPDATABLE_STATUSES.includes(curShipStatus) ? '已完成結帳' : curRow[18];
+          const newLast5 = lastFive ? lastFive : curRow[17];
+          qrstValues.push(['對帳中，待出貨', newLast5, newShip, noteText]);
+          updatedCount++;
+        }
+        orderSheet.getRange(startPayRow, 17, payRunLen, 4).setValues(qrstValues);
+        payRunStart = payRunEnd + 1;
+      }
+      if (updatedCount > 0) {
+        SpreadsheetApp.flush();
+      }
+      if (payTxKey) {
+        try { PropertiesService.getScriptProperties().deleteProperty(payTxKey); } catch (pTxClearErr) { }
+      }
+    } finally {
+      if (hasLock) {
+        try { lock.releaseLock(); } catch (lockErr) { }
       }
     }
 
@@ -819,24 +1368,38 @@
     const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
     if (!orderSheet) return { success: false, message: '訂單表不存在' };
 
-    const rows = orderSheet.getDataRange().getValues();
+    const lock = LockService.getScriptLock();
+    let hasLock = false;
     let updatedCount = 0;
+    try {
+      hasLock = lock.tryLock(10000);
+      if (!hasLock) {
+        return { success: false, message: '系統忙碌中，請稍候再試！' };
+      }
 
-    for (let i = 1; i < rows.length; i++) {
-      const rUserId = String(rows[i][2] || '').trim();
-      if (rUserId !== userId) continue;
+      let rows = orderSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const rUserId = String(rows[i][2] || '').trim();
+        if (rUserId !== userId) continue;
 
-      const rOrderId = String(rows[i][0] || '').trim();
-      const rCheckoutId = String(rows[i][21] || '').trim();
-      const shipStatus = String(rows[i][18] || '').trim();
+        const rOrderId = String(rows[i][0] || '').trim();
+        const rCheckoutId = String(rows[i][21] || '').trim();
+        const shipStatus = String(rows[i][18] || '').trim();
+        const payStatus = String(rows[i][16] || '').trim();
 
-      // 匹配條件：指定 checkoutId，或指定 orderId，或該買家所有「已完成出貨」項目
-      const isTarget = (checkoutId && rCheckoutId === checkoutId) || 
-                      (orderId && rOrderId === orderId) || 
-                      (!checkoutId && !orderId && (shipStatus.includes('已完成出貨') || shipStatus.includes('出貨') || shipStatus.includes('配送')));
-      if (isTarget) {
-        orderSheet.getRange(i + 1, 19).setValue('已完成取貨');
-        updatedCount++;
+        // 匹配條件：指定 checkoutId，或指定 orderId，或該買家所有「已完成出貨」項目
+        const isTarget = (checkoutId && rCheckoutId === checkoutId) || 
+                        (orderId && rOrderId === orderId) || 
+                        (!checkoutId && !orderId && (shipStatus.includes('已完成出貨') || shipStatus.includes('出貨') || shipStatus.includes('配送')));
+        if (isTarget) {
+          const isOutRow = shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || shipStatus.includes('取消') || payStatus.includes('免付款');
+          orderSheet.getRange(i + 1, 19).setValue(isOutRow ? '已完成取貨(缺貨免付)' : '已完成取貨');
+          updatedCount++;
+        }
+      }
+    } finally {
+      if (hasLock) {
+        try { lock.releaseLock(); } catch (lockErr) { }
       }
     }
 
@@ -905,7 +1468,7 @@
       }
     }
 
-    const rows = orderSheet.getDataRange().getValues();
+    let rows = orderSheet.getDataRange().getValues();
     const pendingCheckoutOrders = []; // 待出貨結帳或配送中（連線中登記/採購成功/已完成出貨配送中）
     const completedOrders = [];       // 已完成取貨結案之歷史訂單
 
@@ -920,6 +1483,27 @@
       text = text.replace(/\[POST_PREPAID\]/gi, '[郵局純寄件]');
       text = text.replace(/\[BLACKCAT_PREPAID\]/gi, '[黑貓宅配到府]');
       return text;
+    }
+
+    // 若先前結帳寫入部分批次或 V 欄後中斷，買家重新載入時於鎖內重讀並自動回滾未完成的結帳，避免訂單卡死或競態覆寫
+    const props = PropertiesService.getScriptProperties();
+    const coPendingUserKey = 'CO_PENDING_' + userId;
+    try {
+      if (props.getProperty(coPendingUserKey)) {
+        const rbLock = LockService.getScriptLock();
+        let hasRbLock = false;
+        try {
+          hasRbLock = rbLock.tryLock(5000);
+          if (hasRbLock && props.getProperty(coPendingUserKey)) {
+            rows = orderSheet.getDataRange().getValues();
+            reconcilePendingCheckoutTx_(orderSheet, userId, props, rows, '');
+          }
+        } finally {
+          if (hasRbLock) { try { rbLock.releaseLock(); } catch (e) { } }
+        }
+      }
+    } catch (pendingCheckErr) {
+      console.warn('檢查未完成結帳交易失敗:', pendingCheckErr);
     }
 
     // 預先找出所有「已完成取貨」或「已結案」的結帳單號 (checkoutId)，確保該包裹之缺貨與成功品項整批同進歷史
@@ -1022,8 +1606,8 @@
       }
     }
 
-    // 取得系統設定
-    const settings = getSystemSettings().data || {};
+    // 取得已驗證買家白名單系統設定（嚴格排除內部與封存欄位）
+    const settings = getAuthorizedSystemSettings().data || {};
 
     return { 
       success: true, 
@@ -1108,14 +1692,19 @@ function formatDeliveryText(raw) {
 
       // 必須有 checkoutId
       if (!checkoutId) continue;
-      const isCompleted = shipStatus.includes('完成取貨') || shipStatus.includes('結案');
+      const isCompleted = shipStatus.includes('完成取貨') || shipStatus.includes('結案') || shipStatus.includes('已取消');
 
+      const rawPayStatus = String(row[16] || '').trim();
+      const isCancelledRow = shipStatus.includes('取消');
+      const isOutRow = !isCancelledRow && (shipStatus.includes('缺貨') || shipStatus.includes('斷貨') || rawPayStatus.includes('免付款'));
+      const isNonBillable = isOutRow || isCancelledRow;
       const userId = String(row[2] || '').trim();
       const qty = Number(row[7]) || 1;
       const unitPrice = Number(row[8]) || 0;
-      const subtotal = Number(row[9]) || (unitPrice * qty);
-      const shippingFee = Number(row[10]) || 0;
-      const totalWithFee = Number(row[11]) || (subtotal + shippingFee);
+      const subtotal = isNonBillable ? 0 : (Number(row[9]) || (unitPrice * qty));
+      const shippingFee = isNonBillable ? 0 : (Number(row[10]) || 0);
+      const rowLast5 = String(row[17] || '').replace(/^'/, '').trim();
+      const rowTrackingCode = String(row[20] || '').trim();
 
       if (!parcelMap[checkoutId]) {
         const recipientName = String(row[12] || '').trim() || String(row[22] || '').trim() || String(row[3] || '').trim() || '顧客';
@@ -1153,7 +1742,6 @@ function formatDeliveryText(raw) {
           fullStoreAddr = storeBranch ? `${deliveryMethod} ｜ ${fullStoreName}` : deliveryMethod;
         }
 
-        const rawPayStatus = String(row[16] || '').trim();
         const isCOD = deliveryInfo.includes('取貨付款') || deliveryInfo.includes('貨到付款') || rawPayStatus.includes('貨到付款') || rawPayStatus.includes('取貨付款');
 
         parcelMap[checkoutId] = {
@@ -1171,21 +1759,46 @@ function formatDeliveryText(raw) {
           deliveryInfo: deliveryInfo,
           isCOD: isCOD,
           payStatus: rawPayStatus || (isCOD ? '貨到付款待出貨' : '待付款'),
-          last5: String(row[17] || '').replace(/^'/, '').trim(),
+          last5: rowLast5,
           shippingStatus: shipStatus || '已完成結帳',
           isCompleted: isCompleted,
           note: String(row[15] || '').trim(),
           processNote: String(row[19] || '').trim(),
-          trackingCode: String(row[20] || '').trim(), // 第 21 欄 (U 欄)：包裹追蹤單號
+          trackingCode: rowTrackingCode, // 第 21 欄 (U 欄)：包裹追蹤單號
+          goodsTotal: subtotal,
           shippingFee: shippingFee,
-          total: totalWithFee,
+          total: isNonBillable ? 0 : (subtotal + shippingFee),
+          hasValidItem: !isNonBillable,
+          hasCancelledItem: isCancelledRow,
           items: []
         };
       } else {
-        if (shippingFee > 0 && parcelMap[checkoutId].shippingFee === 0) {
-          parcelMap[checkoutId].shippingFee = shippingFee;
+        const parcel = parcelMap[checkoutId];
+        if (isCancelledRow) parcel.hasCancelledItem = true;
+        if (!isNonBillable) {
+          parcel.goodsTotal += subtotal;
+          if (shippingFee > parcel.shippingFee) {
+            parcel.shippingFee = shippingFee;
+          }
+          parcel.total = parcel.goodsTotal + parcel.shippingFee;
+          if (!parcel.hasValidItem) {
+            parcel.hasValidItem = true;
+            parcel.payStatus = rawPayStatus || (parcel.isCOD ? '貨到付款待出貨' : '待付款');
+            parcel.last5 = rowLast5;
+            parcel.shippingStatus = shipStatus || '已完成結帳';
+            parcel.isCompleted = isCompleted;
+            parcel.note = String(row[15] || '').trim() || parcel.note;
+            parcel.processNote = String(row[19] || '').trim() || parcel.processNote;
+            if (rowTrackingCode) parcel.trackingCode = rowTrackingCode;
+          } else {
+            if (!parcel.last5 && rowLast5) parcel.last5 = rowLast5;
+            if (!parcel.trackingCode && rowTrackingCode) parcel.trackingCode = rowTrackingCode;
+            if (!parcel.note) {
+              const rowNote = String(row[15] || '').trim();
+              if (rowNote) parcel.note = rowNote;
+            }
+          }
         }
-        parcelMap[checkoutId].total += subtotal;
       }
 
       const prodInfo = prodMap[String(row[4] || '').trim()] || {};
@@ -1198,11 +1811,16 @@ function formatDeliveryText(raw) {
         unitPrice: unitPrice,
         subtotal: subtotal,
         imageUrl: prodInfo.imageUrl || '',
-        status: 'success'
+        status: isOutRow ? 'out_of_stock' : (isCancelledRow ? 'cancelled' : 'success')
       });
     }
 
     const parcels = Object.values(parcelMap);
+    parcels.forEach(p => {
+      if (!p.hasValidItem) {
+        p.isCompleted = true;
+      }
+    });
     return {
       success: true,
       count: parcels.length,
@@ -1380,39 +1998,110 @@ function formatDeliveryText(raw) {
   /**
   * 賣家管理者更新包裹與出貨狀態 (包含完成取貨點掉歸檔、還原待出貨、填寫寄件單號)
   */
-  function handleUpdateParcelStatus(data) {
-    const checkoutId = String(data.checkoutId || '').trim();
-    const newStatus = String(data.status || '').trim(); // 例: '已完成取貨' 或 '已完成出貨' 或 '已完成結帳'
-    const trackingCode = String(data.trackingCode || '').trim();
+  function handleUpdateParcelStatus(data, authContext) {
+    if (!authContext || authContext.authorizedAdmin !== true) {
+      return { success: false, message: '🚫 權限不足：管理員驗證失敗' };
+    }
+    const checkoutId = String((data && data.checkoutId) || '').trim();
+    const newStatus = String((data && data.status) || '').trim();
+    const trackingCode = sanitizeSheetCell(String((data && data.trackingCode) || '').trim().slice(0, 80));
+
+    const ALLOWED_PARCEL_STATUSES = [
+      '待出貨',
+      '已完成出貨',
+      '已送達',
+      '已完成取貨',
+      '已完成結帳',
+      '已取消'
+    ];
 
     if (!checkoutId) return { success: false, message: '缺少結帳單號 checkoutId' };
     if (!newStatus) return { success: false, message: '缺少欲更新的狀態 status' };
+    if (!ALLOWED_PARCEL_STATUSES.includes(newStatus)) {
+      return { success: false, message: '不允許的包裹狀態：' + newStatus };
+    }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const orderSheet = ss.getSheetByName(SHEET_NAMES.ORDERS);
     if (!orderSheet) return { success: false, message: '訂單工作表不存在' };
 
-    const rows = orderSheet.getDataRange().getValues();
-    let updatedCount = 0;
+    const lock = LockService.getScriptLock();
+    let hasLock = false;
+    try {
+      hasLock = lock.tryLock(10000);
+      if (!hasLock) {
+        return { success: false, message: '系統忙碌中，請稍候再試！' };
+      }
 
-    for (let i = 1; i < rows.length; i++) {
-      const rCheckoutId = String(rows[i][21] || '').trim(); // 第 22 欄 (V 欄)：結帳編號
-      if (rCheckoutId === checkoutId) {
+      let rows = orderSheet.getDataRange().getValues();
+      const matchingRows = [];
+      let hasBillableItem = false;
+      let hasCancelledItem = false;
+
+      for (let i = 1; i < rows.length; i++) {
+        const rCheckoutId = String(rows[i][21] || '').trim(); // 第 22 欄 (V 欄)：結帳編號
+        if (rCheckoutId === checkoutId) {
+          const rShip = String(rows[i][18] || '').trim();
+          const rPay = String(rows[i][16] || '').trim();
+          const isOut = rShip.includes('缺貨') || rShip.includes('斷貨') || rPay.includes('免付款');
+          const isCancelled = rShip.includes('取消');
+          matchingRows.push({ rowNum: i + 1, isOut: isOut, isCancelled: isCancelled, shipStatus: rShip });
+          if (!isOut && !isCancelled) hasBillableItem = true;
+          if (isCancelled) hasCancelledItem = true;
+        }
+      }
+
+      if (matchingRows.length === 0) {
+        return { success: false, message: `查無結帳單號【${checkoutId}】對應之訂單紀錄` };
+      }
+
+      if (!hasBillableItem && !hasCancelledItem && ['待出貨', '已完成出貨', '已送達', '已完成結帳'].includes(newStatus)) {
+        return { success: false, message: '此筆為純缺貨 0 元免付歸檔紀錄，無須出貨亦不可還原為待取貨/待出貨包裹！' };
+      }
+
+      let updatedCount = 0;
+      for (let idx = 0; idx < matchingRows.length; idx++) {
+        const item = matchingRows[idx];
+        if (item.isOut) {
+          if (newStatus === '已完成取貨') {
+            orderSheet.getRange(item.rowNum, 19).setValue('已完成取貨(缺貨免付)');
+            updatedCount++;
+          } else if (['待出貨', '已完成出貨', '已送達', '已完成結帳'].includes(newStatus) && item.shipStatus.includes('已完成取貨')) {
+            orderSheet.getRange(item.rowNum, 19).setValue('缺貨斷貨');
+            updatedCount++;
+          }
+          continue;
+        }
+        if (item.isCancelled) {
+          if (newStatus === '已完成結帳') {
+            orderSheet.getRange(item.rowNum, 19).setValue(newStatus);
+            updatedCount++;
+          }
+          continue;
+        }
         // 第 19 欄 (S 欄)：採購出貨狀態
-        orderSheet.getRange(i + 1, 19).setValue(newStatus);
+        orderSheet.getRange(item.rowNum, 19).setValue(newStatus);
         if (trackingCode) {
           // 第 21 欄 (U 欄)：超商寄件單號 / 宅配託運單號
-          orderSheet.getRange(i + 1, 21).setValue(trackingCode);
+          orderSheet.getRange(item.rowNum, 21).setValue(trackingCode);
         }
         updatedCount++;
       }
-    }
 
-    return {
-      success: true,
-      message: `已成功將結帳單【${checkoutId}】(${updatedCount} 筆商品) 狀態更新為【${newStatus}】！`,
-      updatedCount: updatedCount,
-      checkoutId: checkoutId,
-      status: newStatus
-    };
+      if (updatedCount === 0) {
+        return { success: false, message: `結帳單【${checkoutId}】無可更新之有效商品列` };
+      }
+
+      return {
+        success: true,
+        message: `已成功將結帳單【${checkoutId}】(${updatedCount} 筆商品) 狀態更新為【${newStatus}】！`,
+        updatedCount: updatedCount,
+        checkoutId: checkoutId,
+        status: newStatus
+      };
+    } finally {
+      if (hasLock) {
+        try { lock.releaseLock(); } catch (lockErr) { }
+      }
+    }
   }

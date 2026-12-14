@@ -218,7 +218,8 @@
       }
     }
 
-    return { success: true, data: products, settings: settings };
+    const safeSettings = includeAll ? settings : filterPublicSystemSettings(settings);
+    return { success: true, data: products, settings: safeSettings };
   }
 
 /**
@@ -978,8 +979,6 @@
   function handleUploadImages(data) {
     const MAX_UPLOAD_COUNT = 10;
     const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
-    const lock = LockService.getScriptLock();
-    lock.waitLock(15000);
     try {
       const files = (data && Array.isArray(data.files)) ? data.files : [];
       if (files.length === 0) {
@@ -1011,9 +1010,19 @@
         validatedFiles.push({ decoded: decoded, fmt: fmt });
       }
 
-      const folderRes = resolveUploadDriveFolder();
-      if (!folderRes.ok || !folderRes.folder) {
-        return { success: false, message: folderRes.message || '圖片上傳環境設定異常，請聯絡管理員' };
+      // 僅在資料夾初始化/解析階段短暫鎖定，避免上傳多張圖片時長時間佔用 ScriptLock 阻斷買家下單結帳
+      const lock = LockService.getScriptLock();
+      let folderRes = null;
+      let locked = false;
+      try {
+        lock.waitLock(10000);
+        locked = true;
+        folderRes = resolveUploadDriveFolder();
+      } finally {
+        if (locked) lock.releaseLock();
+      }
+      if (!folderRes || !folderRes.ok || !folderRes.folder) {
+        return { success: false, message: (folderRes && folderRes.message) || '圖片上傳環境設定異常，請聯絡管理員' };
       }
       const folder = folderRes.folder;
 
@@ -1058,8 +1067,6 @@
     } catch (err) {
       console.error('handleUploadImages 異常:', err);
       return { success: false, message: '圖片上傳失敗，請稍候重試' };
-    } finally {
-      lock.releaseLock();
     }
   }
 
