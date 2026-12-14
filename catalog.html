@@ -6,7 +6,7 @@
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
     (function() {
-      const APP_VER = '20261214_v1';
+      const APP_VER = '20261215_v1';
       function appendVersion(target, searchStr) {
         let [path, q] = target.split('?');
         let params = new URLSearchParams(q || '');
@@ -43,6 +43,7 @@
       let stateActionLower = '';
       let stateHasOrders = false;
       let stateIsStore = false;
+      let statePid = '';
       const normalizeLiffStateRaw = (raw) => {
         if (!raw) return '';
         if (/^%(?:3F|2F)/i.test(raw) || (!raw.includes('=') && !raw.includes('?') && /%3D/i.test(raw))) {
@@ -58,6 +59,7 @@
           stateActionLower = (_sOrdParams.get('action') || _sOrdParams.get('page') || '').toLowerCase();
           stateHasOrders = _sOrdParams.has('orders');
           stateIsStore = _sOrdParams.get('view') === 'store' || _sOrdParams.get('mode') === 'buyer' || _sOrdParams.has('store');
+          statePid = _sOrdParams.get('p') || _sOrdParams.get('pid') || _sOrdParams.get('productId') || _sOrdParams.get('id') || '';
         } catch (e) { }
       }
       const isStoreMode = p.get('view') === 'store' || p.get('mode') === 'buyer' || p.has('store') || stateIsStore;
@@ -68,25 +70,40 @@
       const action = (p.get('action') || p.get('page') || '').toLowerCase();
       const isOrdersRoute = action === 'orders' || action === 'myorders' || action === 'checkout' || p.has('orders') ||
                             stateActionLower === 'orders' || stateActionLower === 'myorders' || stateActionLower === 'checkout' || stateHasOrders;
-      const isAdminAction = action === 'admin' || action === 'card' || action === 'manage' || p.has('admin') || p.has('manage');
+      const isProductRoute = Boolean(p.get('p') || p.get('pid') || p.get('productId') || p.get('id') || statePid);
+      const isAdminAction = action === 'admin' || action === 'card' || action === 'manage' || p.has('admin') || p.has('manage') ||
+        stateActionLower === 'admin' || stateActionLower === 'card' || stateActionLower === 'manage';
       const isAdminCached = localStorage.getItem('line_order_is_admin') === '1';
+      const hasOAuthCallback = p.has('code') && p.has('state');
 
-      // 🛡️ 核心情境 A：管理員在外部瀏覽器 (Chrome/Safari) OAuth 授權回跳中繼
-      // 若買家明確前往賣場 (?view=store) 或查單 (?action=orders)，優先清除先前中斷的後台登入旗標，避免卡在空白頁
-      if ((isStoreMode || isOrdersRoute) && !isAdminAction) {
+      // 🛡️ 核心情境 A：管理員／買家 OAuth 授權回跳靜默中繼
+      if ((isStoreMode || isOrdersRoute || isProductRoute) && !isAdminAction) {
         try {
           sessionStorage.removeItem('liff_admin_login_pending');
           sessionStorage.removeItem('liff_admin_return_url');
+          if (!hasOAuthCallback && !p.has('liffClientId')) {
+            sessionStorage.removeItem('liff_buyer_return_url');
+          }
         } catch (e) {}
-      } else if (hasAdminPending || (p.has('code') && (isAdminAction || hasAdminPending))) {
+      }
+      if (hasAdminPending || (p.has('code') && isAdminAction)) {
         // 必須留在 catalog.html 完成 liff.init() 換取 Token，但 100% 阻斷大廳渲染與商品下載！
         document.documentElement.style.display = 'none';
         window.IS_SILENT_ADMIN_RELAY = true;
         return;
       }
 
+      // 🛡️ 核心情境 A-2：買家 OAuth 授權回跳或子頁登入中繼
+      let hasBuyerPending = false;
+      try { hasBuyerPending = Boolean(sessionStorage.getItem('liff_buyer_return_url')); } catch (e) {}
+      if (hasOAuthCallback || p.has('liffClientId') || (!isStoreMode && hasBuyerPending)) {
+        document.documentElement.style.display = 'none';
+        window.IS_SILENT_BUYER_RELAY = true;
+        return;
+      }
+
       // 🛡️ 核心情境 B：管理員直通後台 (當網址帶有 admin 參數，或在非本地環境且已有管理員標記時)
-      if (!isStoreMode && !isOrdersRoute && (isAdminAction || (!isLocalHost && isAdminCached))) {
+      if (!isStoreMode && !isOrdersRoute && !isProductRoute && (isAdminAction || (!isLocalHost && isAdminCached))) {
         document.documentElement.style.display = 'none';
         window.location.replace(appendVersion('admin-card-generator.html', search));
         return;
@@ -1359,7 +1376,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261214_v1';
+    const APP_VER = '20261215_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1963,37 +1980,34 @@
     window.addEventListener('resize', updateStickyHeaderOffset);
     window.addEventListener('orientationchange', updateStickyHeaderOffset);
 
+    let hasCatalogLobbyBooted = false;
+    function startCatalogLobbyBoot(skipInitLiff = false) {
+      if (hasCatalogLobbyBooted) return;
+      hasCatalogLobbyBooted = true;
+      updateStickyHeaderOffset();
+      checkVipGateOnLoad();
+      restoreBuyerCategoryState();
+      updateSidebarUI();
+      renderSidebarMenu();
+      renderSubcatChips();
+      restoreInstantCache();
+      if (!skipInitLiff) initLiff();
+      fetchProducts();
+      triggerCatalogPageView();
+    }
+
     window.onload = function() {
       if (IS_BLOCKED_HOSTED_TEST) return;
       // 0. 即時測量頂部 Header 置頂高度
       updateStickyHeaderOffset();
 
-      // 🛡️ 核心：若為靜默後台授權中繼，絕對不加載大廳任何畫面或商品，僅完成 Token 換取後直達後台
-      if (window.IS_SILENT_ADMIN_RELAY) {
+      // 🛡️ 核心：若為靜默後台或買家授權中繼，先不渲染大廳，僅完成 Token 換取後安全導向目標頁
+      if (window.IS_SILENT_ADMIN_RELAY || window.IS_SILENT_BUYER_RELAY) {
         initLiff();
         return;
       }
 
-      // 0. 瞬間檢查 VIP 資格 (老客 0 毫秒無感秒開)
-      checkVipGateOnLoad();
-
-      // 🔄 優先還原重新整理前的分類狀態 (URL Hash 優先，其次為 sessionStorage)
-      restoreBuyerCategoryState();
-
-      // 0. 立即渲染品類側欄與次分類膠囊 (桌面版預設展開 76px 雙欄佈局)
-      updateSidebarUI();
-      renderSidebarMenu();
-      renderSubcatChips();
-
-      // 0. 瞬間快取還原 (0 毫秒極速呈現上次畫面，消除等待白屏/骨架屏)
-      restoreInstantCache();
-
-      // 1. 雙軌並行發動 (LIFF 身分驗證 與 商品清單下載 同時出發，互不卡住)
-      initLiff();
-      fetchProducts();
-
-      // 2. 靜默記錄大廳瀏覽次數 (若有身分秒發，若無身分等待 600ms 緩衝以利 LIFF 授權)
-      triggerCatalogPageView();
+      startCatalogLobbyBoot(false);
     };
 
     let hasSentCatalogPv = false;
@@ -2149,6 +2163,39 @@
       if (topAdminBtn) topAdminBtn.href = `admin-card-generator.html?v=${APP_VER}`;
     }
 
+    function buildCleanLiffRedirectUri(rawUrl) {
+      try {
+        const u = new URL(rawUrl || window.location.href, window.location.href);
+        ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => u.searchParams.delete(k));
+        return u.href;
+      } catch (e) {
+        return window.location.origin + window.location.pathname + '?v=' + APP_VER;
+      }
+    }
+
+    function redirectToSafeLiffLogin(isUserTriggered) {
+      if (typeof liff === 'undefined' || typeof liff.login !== 'function') return false;
+      try {
+        const now = Date.now();
+        const rawGuard = sessionStorage.getItem('liff_login_loop_guard');
+        let guard = { ts: now, count: 0 };
+        if (rawGuard) {
+          const parsed = JSON.parse(rawGuard);
+          if (parsed && (now - Number(parsed.ts || 0)) < 15000) {
+            guard = { ts: Number(parsed.ts), count: Number(parsed.count || 0) };
+          }
+        }
+        if (!isUserTriggered && guard.count >= 2) {
+          document.documentElement.style.display = '';
+          return false;
+        }
+        guard.count += 1;
+        sessionStorage.setItem('liff_login_loop_guard', JSON.stringify(guard));
+      } catch (e) {}
+      liff.login({ redirectUri: buildCleanLiffRedirectUri(window.location.href) });
+      return true;
+    }
+
     // 初始化 LINE LIFF (身分驗證與後端歸戶自動對齊)
     async function initLiff() {
       const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -2162,11 +2209,17 @@
           await liff.init({ liffId: CONFIG.LIFF_ID });
           if (!liff.isLoggedIn()) {
             if (!isLocal) {
-              // 徹底消滅 GUEST：線上環境未登入直接自動導向 LINE 登入授權
-              liff.login({ redirectUri: window.location.href });
+              // 徹底消滅 GUEST：線上環境未登入導向 LINE 登入授權（含防無限重導熔斷）
+              const started = redirectToSafeLiffLogin(false);
+              if (!started) {
+                document.documentElement.style.display = '';
+                if (!window.IS_SILENT_ADMIN_RELAY) startCatalogLobbyBoot(true);
+                alert('⚠️ LINE 登入授權未能自動完成（可能因瀏覽器封鎖跨站 Cookie），請點擊確定後手動重新登入，或改用 LINE App 內開啟。');
+              }
               return;
             }
           } else {
+            try { sessionStorage.removeItem('liff_login_loop_guard'); } catch (e) {}
             const profile = await liff.getProfile();
             const currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
             currentUserId = profile.userId;
@@ -2212,6 +2265,64 @@
               }
               window.location.replace(safeReturnUrl);
               return;
+            }
+
+            // 🛡️ 買家 OAuth 授權中繼導回：確認已取得 LINE 登入狀態後，安全導回原商品頁／查單頁
+            let buyerReturnUrl = '';
+            try {
+              buyerReturnUrl = sessionStorage.getItem('liff_buyer_return_url') || '';
+              if (buyerReturnUrl) sessionStorage.removeItem('liff_buyer_return_url');
+            } catch (e) {}
+            if (buyerReturnUrl) {
+              try {
+                const parsedBuyer = new URL(buyerReturnUrl, window.location.href);
+                if (parsedBuyer.origin === window.location.origin && /\/(product|my-orders|index|catalog)\.html$/i.test(parsedBuyer.pathname)) {
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => parsedBuyer.searchParams.delete(k));
+                  parsedBuyer.searchParams.set('v', APP_VER);
+                  window.location.replace(parsedBuyer.href);
+                  return;
+                }
+              } catch (buyerUrlErr) {}
+            }
+            if (window.IS_SILENT_BUYER_RELAY) {
+              let relayTarget = '';
+              if (urlParams.has('liff.state')) {
+                let sRaw = urlParams.get('liff.state') || '';
+                if (/^%(?:3F|2F)/i.test(sRaw) || (!sRaw.includes('=') && !sRaw.includes('?') && /%3D/i.test(sRaw))) {
+                  try { sRaw = decodeURIComponent(sRaw); } catch (e) {}
+                }
+                const qIdxS = sRaw.indexOf('?');
+                const sParams = new URLSearchParams(qIdxS !== -1 ? sRaw.slice(qIdxS) : (sRaw.startsWith('?') ? sRaw : ('?' + sRaw)));
+                const sAct = (sParams.get('action') || sParams.get('page') || '').toLowerCase();
+                if (sAct === 'orders' || sAct === 'myorders' || sAct === 'checkout' || sParams.has('orders')) {
+                  sParams.set('v', APP_VER);
+                  relayTarget = 'my-orders.html?' + sParams.toString();
+                } else if (sParams.get('p') || sParams.get('pid') || sParams.get('productId') || sParams.get('id')) {
+                  sParams.set('v', APP_VER);
+                  relayTarget = 'product.html?' + sParams.toString();
+                }
+              }
+              if (!relayTarget) {
+                const oAct = (urlParams.get('action') || urlParams.get('page') || '').toLowerCase();
+                if (oAct === 'orders' || oAct === 'myorders' || oAct === 'checkout' || urlParams.has('orders')) {
+                  const pOut = new URLSearchParams(urlParams.toString());
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri'].forEach(k => pOut.delete(k));
+                  pOut.set('v', APP_VER);
+                  relayTarget = 'my-orders.html?' + pOut.toString();
+                } else if (urlParams.get('p') || urlParams.get('pid') || urlParams.get('productId') || urlParams.get('id')) {
+                  const pOut = new URLSearchParams(urlParams.toString());
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri'].forEach(k => pOut.delete(k));
+                  pOut.set('v', APP_VER);
+                  relayTarget = 'product.html?' + pOut.toString();
+                }
+              }
+              if (relayTarget) {
+                window.location.replace(relayTarget);
+                return;
+              }
+              document.documentElement.style.display = '';
+              window.IS_SILENT_BUYER_RELAY = false;
+              startCatalogLobbyBoot(true);
             }
 
             // 🛡️ 賣家管理員狀態識別 (移除硬編碼 UID，僅比對已通過後端驗證之本機管理員快取)
@@ -2274,6 +2385,8 @@
             }
           }
         } catch (err) {
+          document.documentElement.style.display = '';
+          if (!window.IS_SILENT_ADMIN_RELAY) startCatalogLobbyBoot(true);
           console.warn('LIFF 初始化略過或非 LINE 瀏覽器環境:', err);
         }
       }

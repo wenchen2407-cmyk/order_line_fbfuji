@@ -178,7 +178,7 @@ async function runProdSmokeTest() {
     assert(uploadRes.status === 200, `圖片上傳端點回應 HTTP 200 OK`);
     assert(uploadRes.data && uploadRes.data.success === true, `Google Drive 圖片上傳成功 (success === true)`);
     assert(uploadRes.data && Array.isArray(uploadRes.data.urls) && uploadRes.data.urls.length > 0, 'Google Drive 成功回傳已建立之雲端圖片網址清單');
-    
+
     if (uploadRes.data && uploadRes.data.urls && uploadRes.data.urls[0]) {
       const generatedUrl = uploadRes.data.urls[0];
       assert(generatedUrl.startsWith('https://lh3.googleusercontent.com/d/'), `圖片網址符合 Google Drive 直連格式: ${generatedUrl}`);

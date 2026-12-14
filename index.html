@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
+
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net https://access.line.me https://liff.line.me; frame-src 'self' https://liff.line.me https://access.line.me;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net https://access.line.me https://liff.line.me; frame-src 'self' https://liff.line.me https://access.line.me;">
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
-    (function() {
-      const APP_VER = '20261214_v1';
+    (function () {
+      const APP_VER = '20261215_v1';
       function appendVersion(target, searchStr) {
         let [path, q] = target.split('?');
         let params = new URLSearchParams(q || '');
@@ -21,9 +23,9 @@
       let search = window.location.search;
       let p = new URLSearchParams(search);
       const isLocalHost = window.location.hostname === 'localhost' ||
-                          window.location.hostname === '127.0.0.1' ||
-                          window.location.protocol === 'file:' ||
-                          !window.location.hostname;
+        window.location.hostname === '127.0.0.1' ||
+        window.location.protocol === 'file:' ||
+        !window.location.hostname;
 
       // 優先解析 liff.state 中的參數，避免線上網域 ?env=test 透過轉址漏網
       let stateEnv = '';
@@ -43,6 +45,7 @@
       let stateActionLower = '';
       let stateHasOrders = false;
       let stateIsStore = false;
+      let statePid = '';
       const normalizeLiffStateRaw = (raw) => {
         if (!raw) return '';
         if (/^%(?:3F|2F)/i.test(raw) || (!raw.includes('=') && !raw.includes('?') && /%3D/i.test(raw))) {
@@ -58,6 +61,7 @@
           stateActionLower = (_sOrdParams.get('action') || _sOrdParams.get('page') || '').toLowerCase();
           stateHasOrders = _sOrdParams.has('orders');
           stateIsStore = _sOrdParams.get('view') === 'store' || _sOrdParams.get('mode') === 'buyer' || _sOrdParams.has('store');
+          statePid = _sOrdParams.get('p') || _sOrdParams.get('pid') || _sOrdParams.get('productId') || _sOrdParams.get('id') || '';
         } catch (e) { }
       }
       const isStoreMode = p.get('view') === 'store' || p.get('mode') === 'buyer' || p.has('store') || stateIsStore;
@@ -67,26 +71,42 @@
       const hasAdminPending = sessionStorage.getItem('liff_admin_login_pending') === '1';
       const action = (p.get('action') || p.get('page') || '').toLowerCase();
       const isOrdersRoute = action === 'orders' || action === 'myorders' || action === 'checkout' || p.has('orders') ||
-                            stateActionLower === 'orders' || stateActionLower === 'myorders' || stateActionLower === 'checkout' || stateHasOrders;
-      const isAdminAction = action === 'admin' || action === 'card' || action === 'manage' || p.has('admin') || p.has('manage');
+        stateActionLower === 'orders' || stateActionLower === 'myorders' || stateActionLower === 'checkout' || stateHasOrders;
+      const isProductRoute = Boolean(p.get('p') || p.get('pid') || p.get('productId') || p.get('id') || statePid);
+      const isAdminAction = action === 'admin' || action === 'card' || action === 'manage' || p.has('admin') || p.has('manage') ||
+        stateActionLower === 'admin' || stateActionLower === 'card' || stateActionLower === 'manage';
       const isAdminCached = localStorage.getItem('line_order_is_admin') === '1';
+      const hasOAuthCallback = p.has('code') && p.has('state');
 
-      // 🛡️ 核心情境 A：管理員在外部瀏覽器 (Chrome/Safari) OAuth 授權回跳中繼
-      // 若買家明確前往賣場 (?view=store) 或查單 (?action=orders)，優先清除先前中斷的後台登入旗標，避免卡在空白頁
-      if ((isStoreMode || isOrdersRoute) && !isAdminAction) {
+      // 🛡️ 核心情境 A：管理員／買家 OAuth 授權回跳靜默中繼
+      // 若為全新買家明確路線（非 OAuth 回調），先清除殘留之中斷旗標，避免被舊會話劫持
+      if ((isStoreMode || isOrdersRoute || isProductRoute) && !isAdminAction) {
         try {
           sessionStorage.removeItem('liff_admin_login_pending');
           sessionStorage.removeItem('liff_admin_return_url');
-        } catch (e) {}
-      } else if (hasAdminPending || (p.has('code') && (isAdminAction || hasAdminPending))) {
+          if (!hasOAuthCallback && !p.has('liffClientId')) {
+            sessionStorage.removeItem('liff_buyer_return_url');
+          }
+        } catch (e) { }
+      }
+      if (hasAdminPending || (p.has('code') && isAdminAction)) {
         // 必須留在 index.html 完成 liff.init() 換取 Token，但 100% 阻斷大廳渲染與商品下載！
         document.documentElement.style.display = 'none';
         window.IS_SILENT_ADMIN_RELAY = true;
         return;
       }
 
-      // 🛡️ 核心情境 B：管理員直通後台 (當網址帶有 admin 參數，或在非本地環境且已有管理員標記時；明確的訂單路由優先)
-      if (!isStoreMode && !isOrdersRoute && (isAdminAction || (!isLocalHost && isAdminCached))) {
+      // 🛡️ 核心情境 A-2：買家 OAuth 授權回跳或子頁登入中繼（先完成 liff.init() 換證，再安全導回商品頁/查單頁）
+      let hasBuyerPending = false;
+      try { hasBuyerPending = Boolean(sessionStorage.getItem('liff_buyer_return_url')); } catch (e) {}
+      if (hasOAuthCallback || p.has('liffClientId') || (!isStoreMode && hasBuyerPending)) {
+        document.documentElement.style.display = 'none';
+        window.IS_SILENT_BUYER_RELAY = true;
+        return;
+      }
+
+      // 🛡️ 核心情境 B：管理員直通後台 (當網址帶有 admin 參數，或在非本地環境且已有管理員標記時；明確的賣場/訂單/商品推播路由優先)
+      if (!isStoreMode && !isOrdersRoute && !isProductRoute && (isAdminAction || (!isLocalHost && isAdminCached))) {
         document.documentElement.style.display = 'none';
         window.location.replace(appendVersion('admin-card-generator.html', search));
         return;
@@ -95,12 +115,21 @@
       // 🛡️ 核心情境 C：支援 LINE LIFF 在外部瀏覽器轉向時將參數包裝於 liff.state
       if (p.has('liff.state')) {
         const stateRaw = normalizeLiffStateRaw(p.get('liff.state') || '');
+
+        // 若 liff.state 指向後台管理中心或包含 admin 參數
+        if (stateRaw.includes('admin-card-generator') || stateRaw.includes('action=admin') || stateRaw.includes('page=admin') || stateRaw.includes('admin=1') || stateRaw.includes('action=card')) {
+          document.documentElement.style.display = 'none';
+          const qIndex = stateRaw.indexOf('?');
+          const cleanQuery = qIndex !== -1 ? stateRaw.substring(qIndex) : '';
+          window.location.replace(appendVersion('admin-card-generator.html', cleanQuery));
+          return;
+        }
+
         const qIdxState = stateRaw.indexOf('?');
         const stateQuery = qIdxState !== -1 ? stateRaw.slice(qIdxState) : (stateRaw.startsWith('?') ? stateRaw : ('?' + stateRaw));
         const stateParams = new URLSearchParams(stateQuery);
         const sAction = (stateParams.get('action') || stateParams.get('page') || '').toLowerCase();
-        const statePath = (qIdxState !== -1 ? stateRaw.slice(0, qIdxState) : stateRaw).toLowerCase();
-        if (statePath.includes('admin-card-generator') || sAction === 'admin' || sAction === 'card' || sAction === 'manage' || stateParams.get('admin') === '1' || stateParams.has('admin')) {
+        if (sAction === 'admin' || sAction === 'card' || sAction === 'manage') {
           document.documentElement.style.display = 'none';
           window.location.replace(appendVersion('admin-card-generator.html', stateParams.toString()));
           return;
@@ -137,12 +166,15 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>連線商品清單 - W.W.連線代購</title>
   <!-- Google Fonts & LINE LIFF SDK -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;600;700;800&display=swap"
+    rel="stylesheet">
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 
   <style>
@@ -173,10 +205,12 @@
       opacity: 1;
       transition: opacity 0.35s ease, visibility 0.35s ease;
     }
+
     .vip-gate-overlay.unlocking {
       opacity: 0;
       pointer-events: none;
     }
+
     .vip-gate-card {
       width: 100%;
       max-width: 420px;
@@ -188,15 +222,25 @@
       border: 1px solid rgba(255, 255, 255, 0.2);
       animation: vipPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
+
     @keyframes vipPop {
-      0% { transform: scale(0.92); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
+      0% {
+        transform: scale(0.92);
+        opacity: 0;
+      }
+
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
     }
+
     .vip-badge-crown {
       font-size: 38px;
       margin-bottom: 6px;
       filter: drop-shadow(0 2px 8px rgba(234, 179, 8, 0.3));
     }
+
     .vip-tag {
       display: inline-block;
       background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
@@ -209,12 +253,14 @@
       letter-spacing: 0.5px;
       margin-bottom: 10px;
     }
+
     .vip-title {
       font-size: 19px;
       font-weight: 900;
       color: #0f172a;
       margin-bottom: 8px;
     }
+
     .vip-subtitle {
       font-size: 13px;
       color: #64748b;
@@ -226,12 +272,15 @@
       border-radius: 12px;
       border: 1px solid #e2e8f0;
     }
+
     .vip-form {
       text-align: left;
     }
+
     .vip-form-group {
       margin-bottom: 14px;
     }
+
     .vip-label {
       display: block;
       font-size: 13px;
@@ -239,9 +288,11 @@
       color: #334155;
       margin-bottom: 5px;
     }
+
     .vip-input-wrap {
       position: relative;
     }
+
     .vip-input {
       width: 100%;
       padding: 12px 14px;
@@ -255,10 +306,12 @@
       box-sizing: border-box;
       font-family: inherit;
     }
+
     .vip-input:focus {
       border-color: #06c755;
       box-shadow: 0 0 0 3px rgba(6, 199, 85, 0.15);
     }
+
     .vip-verified-badge {
       position: absolute;
       right: 12px;
@@ -271,6 +324,7 @@
       padding: 2px 8px;
       border-radius: 6px;
     }
+
     .btn-vip-unlock {
       width: 100%;
       padding: 14px;
@@ -285,14 +339,17 @@
       transition: all 0.2s;
       margin-top: 6px;
     }
+
     .btn-vip-unlock:active {
       transform: scale(0.98);
     }
+
     .btn-vip-unlock:disabled {
       background: #94a3b8;
       box-shadow: none;
       cursor: not-allowed;
     }
+
     .vip-notice {
       font-size: 11.5px;
       color: #94a3b8;
@@ -300,14 +357,17 @@
       margin-top: 12px;
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
+    html,
+    body {
       overflow-x: clip;
       position: relative;
       width: 100%;
@@ -409,7 +469,8 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
     }
 
-    .btn-admin-hub:hover, .btn-admin-hub:active {
+    .btn-admin-hub:hover,
+    .btn-admin-hub:active {
       transform: scale(0.96);
       background: #0284c7;
       color: #ffffff;
@@ -563,7 +624,8 @@
     .prod-img-box {
       position: relative;
       width: 100%;
-      padding-top: 100%; /* 1:1 正方形 */
+      padding-top: 100%;
+      /* 1:1 正方形 */
       background: #f8fafc;
       overflow: hidden;
     }
@@ -595,25 +657,29 @@
       padding: 2px 7px;
       border-radius: 6px;
       letter-spacing: 0.3px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
     }
 
     .card-badge.badge-instock {
       background: #059669 !important;
       color: #ffffff !important;
     }
+
     .card-badge.badge-preorder {
       background: #2563eb !important;
       color: #ffffff !important;
     }
+
     .card-badge.badge-live {
       background: #d97706 !important;
       color: #ffffff !important;
     }
+
     .card-badge.badge-expired {
       background: #64748b !important;
       color: #ffffff !important;
     }
+
     .card-badge.badge-soldout {
       background: #ef4444 !important;
       color: #ffffff !important;
@@ -688,12 +754,14 @@
         font-size: 10px;
         padding: 2px 6px;
       }
+
       .card-promo-top-right {
         right: 6px;
         top: 6px;
         font-size: 9.5px;
         padding: 2px 6px;
       }
+
       .card-promo-time-tag {
         font-size: 10px;
         padding: 1.5px 5px;
@@ -777,8 +845,15 @@
     }
 
     @keyframes pulse {
-      0%, 100% { opacity: 0.6; }
-      50% { opacity: 1; }
+
+      0%,
+      100% {
+        opacity: 0.6;
+      }
+
+      50% {
+        opacity: 1;
+      }
     }
 
     /* 底部固定 Bar */
@@ -823,6 +898,7 @@
       text-decoration: none;
       box-shadow: 0 4px 12px rgba(6, 199, 85, 0.3);
     }
+
     .btn-buy-now.disabled {
       background: #94a3b8;
       box-shadow: none;
@@ -837,6 +913,7 @@
       gap: 10px;
       margin: 32px 0 20px;
     }
+
     .pagination-pages {
       display: flex;
       align-items: center;
@@ -844,6 +921,7 @@
       gap: 6px;
       flex-wrap: wrap;
     }
+
     .page-btn {
       min-width: 38px;
       height: 38px;
@@ -859,20 +937,23 @@
       align-items: center;
       justify-content: center;
       transition: all 0.2s ease;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       user-select: none;
     }
+
     .page-btn:hover:not(:disabled) {
       border-color: var(--primary);
       color: var(--primary-dark);
       background: #f0fdf4;
     }
+
     .page-btn.active {
       background: var(--primary);
       border-color: var(--primary);
       color: #ffffff;
       box-shadow: 0 3px 10px rgba(6, 199, 85, 0.35);
     }
+
     .page-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -881,12 +962,14 @@
       color: #94a3b8;
       box-shadow: none;
     }
+
     .page-ellipsis {
       font-size: 14px;
       color: var(--text-muted);
       padding: 0 6px;
       font-weight: 700;
     }
+
     .pagination-info {
       font-size: 12.5px;
       color: var(--text-muted);
@@ -910,15 +993,18 @@
       justify-content: center;
       transition: all 0.18s ease;
       flex-shrink: 0;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
       user-select: none;
     }
-    .btn-toggle-sidebar:hover, .btn-toggle-sidebar.active {
+
+    .btn-toggle-sidebar:hover,
+    .btn-toggle-sidebar.active {
       background: #0284c7;
       border-color: #0284c7;
       color: #ffffff;
       box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
     }
+
     .hamburger-icon {
       font-size: 15px;
       line-height: 1;
@@ -949,9 +1035,13 @@
       max-height: calc(100dvh - var(--catalog-header-h, 94px));
       z-index: 95;
       transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease;
-      box-shadow: 2px 0 8px rgba(0,0,0,0.03);
+      box-shadow: 2px 0 8px rgba(0, 0, 0, 0.03);
     }
-    .slim-sidebar-menu::-webkit-scrollbar { display: none; }
+
+    .slim-sidebar-menu::-webkit-scrollbar {
+      display: none;
+    }
+
     .slim-sidebar-menu.collapsed {
       width: 0 !important;
       min-width: 0 !important;
@@ -980,16 +1070,19 @@
       white-space: nowrap;
       width: 100%;
     }
+
     .slim-sidebar-btn:hover {
       background: #f8fafc;
       color: #0f172a;
     }
+
     .slim-sidebar-btn.active {
       background: #f0fdf4;
       color: #15803d;
       font-weight: 800;
       border-left-color: #16a34a;
     }
+
     .slim-sidebar-icon {
       font-size: 16px;
     }
@@ -1029,7 +1122,10 @@
       flex: 1;
       min-width: 0;
     }
-    .subcat-chips-row::-webkit-scrollbar { display: none; }
+
+    .subcat-chips-row::-webkit-scrollbar {
+      display: none;
+    }
 
     .subcat-chip-btn {
       padding: 4px 11px;
@@ -1044,10 +1140,12 @@
       transition: all 0.15s;
       flex-shrink: 0;
     }
+
     .subcat-chip-btn:hover {
       background: #e2e8f0;
       color: var(--text-main);
     }
+
     .subcat-chip-btn.active {
       background: #0284c7;
       color: #ffffff;
@@ -1067,6 +1165,7 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+
     .breadcrumb-path-left {
       display: flex;
       align-items: center;
@@ -1075,10 +1174,12 @@
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+
     .crumb-current {
       font-weight: 800;
       color: #0284c7;
     }
+
     .sort-dropdown {
       height: 28px;
       background: #ffffff;
@@ -1107,6 +1208,7 @@
       backdrop-filter: blur(1.5px);
       z-index: 40;
     }
+
     .sidebar-backdrop.active {
       display: block;
     }
@@ -1116,34 +1218,42 @@
       .catalog-header {
         padding: 8px 10px;
       }
+
       .brand-title {
         font-size: 14px;
         gap: 4px;
       }
+
       .brand-badge {
         display: none;
       }
+
       .search-bar-compact {
         width: 120px;
         max-width: 32vw;
       }
+
       .search-bar-compact .search-input {
         height: 28px;
         font-size: 11px;
         padding: 4px 22px 4px 24px;
       }
+
       .search-bar-compact .search-icon {
         font-size: 11px;
         left: 7px;
       }
+
       .btn-my-orders {
         padding: 4px 8px;
         font-size: 11px;
       }
+
       .btn-admin-hub {
         padding: 4px 8px;
         font-size: 11px;
       }
+
       .slim-sidebar-menu {
         position: fixed;
         top: var(--catalog-header-h, 50px);
@@ -1153,6 +1263,7 @@
         max-height: none;
         z-index: 95;
       }
+
       .sidebar-backdrop {
         position: fixed;
         top: var(--catalog-header-h, 50px);
@@ -1164,6 +1275,7 @@
     }
   </style>
 </head>
+
 <body>
 
   <!-- 👑 VIP 會員全螢幕毛玻璃守門牆 (未歸戶時強制鎖定全頁，老客 0 毫秒無感隱藏) -->
@@ -1181,7 +1293,8 @@
         <div class="vip-form-group">
           <label class="vip-label">LINE 顯示暱稱</label>
           <div class="vip-input-wrap">
-            <input type="text" id="vipLineName" class="vip-input" readonly placeholder="連線驗證中..." style="background: #f8fafc;">
+            <input type="text" id="vipLineName" class="vip-input" readonly placeholder="連線驗證中..."
+              style="background: #f8fafc;">
             <span class="vip-verified-badge" id="vipVerifiedBadge">🟢 已連線</span>
           </div>
         </div>
@@ -1253,7 +1366,8 @@
       <div class="sticky-category-nav" id="stickyCategoryNav">
         <!-- 橫向次分類膠囊列 (包含最左側 ☰ 漢堡選單切換按鈕) -->
         <div class="subcat-chips-wrap">
-          <button type="button" class="btn-toggle-sidebar" id="btnToggleSidebar" onclick="toggleSidebar()" title="切換分類選單 (☰)">
+          <button type="button" class="btn-toggle-sidebar" id="btnToggleSidebar" onclick="toggleSidebar()"
+            title="切換分類選單 (☰)">
             <span class="hamburger-icon">☰</span>
           </button>
           <div class="subcat-chips-row" id="subcatChipsRow">
@@ -1280,7 +1394,8 @@
 
       <div class="catalog-container" style="padding-top:10px;">
         <!-- 收單截止動態倒數晶片 -->
-        <div id="catalogDeadlineBanner" style="display:none; align-items:center; justify-content:center; background:linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border:1px solid #fecdd3; color:#e11d48; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; margin-bottom:12px;">
+        <div id="catalogDeadlineBanner"
+          style="display:none; align-items:center; justify-content:center; background:linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border:1px solid #fecdd3; color:#e11d48; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; margin-bottom:12px;">
           <span id="catalogDeadlineText"></span>
         </div>
 
@@ -1308,7 +1423,8 @@
           <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
           <div style="font-weight: 700; font-size: 15px; color: var(--text-main);">查無符合的連線商品</div>
           <p style="font-size: 12px; margin-top: 4px;">請嘗試更換搜尋關鍵字（可搜尋商品名稱或編號）！</p>
-          <button type="button" onclick="clearSearch()" style="margin-top: 14px; padding: 6px 16px; border-radius: 8px; border: none; background: #e2e8f0; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;">清空搜尋條件</button>
+          <button type="button" onclick="clearSearch()"
+            style="margin-top: 14px; padding: 6px 16px; border-radius: 8px; border: none; background: #e2e8f0; color: #334155; font-weight: 700; font-size: 12px; cursor: pointer;">清空搜尋條件</button>
         </div>
       </div>
     </main>
@@ -1334,9 +1450,9 @@
     const TEST_GAS_URL = 'https://script.google.com/macros/s/AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo/exec';
 
     const IS_LOCAL_DEV = window.location.hostname === 'localhost' ||
-                         window.location.hostname === '127.0.0.1' ||
-                         window.location.protocol === 'file:' ||
-                         !window.location.hostname;
+      window.location.hostname === '127.0.0.1' ||
+      window.location.protocol === 'file:' ||
+      !window.location.hostname;
 
     // 僅限本機開發環境允許連線測試機；線上正式網域若誤帶 ?env=test（含 liff.state 包裝）則明確阻斷連線，防止誤寫正式機
     const _initParams = new URLSearchParams(window.location.search);
@@ -1360,7 +1476,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261214_v1';
+    const APP_VER = '20261215_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1393,7 +1509,7 @@
     }
 
     // 🏷️ 雙層品類系統核心資料 (優先讀取本地快取，確保離線與同源後台即時同步)
-    let categoryData = (function() {
+    let categoryData = (function () {
       try {
         const cached = localStorage.getItem('ww_category_tree_config');
         if (cached) {
@@ -1408,7 +1524,7 @@
     let activeParent = '🌟 全部商品';
     let activeSub = '全部商品';
     // 🛡️ 側欄狀態初始化：優先讀取本地記憶，重整時 100% 保持縮合不自動彈開
-    let isSidebarOpen = (function() {
+    let isSidebarOpen = (function () {
       try {
         const saved = localStorage.getItem('buyer_sidebar_collapsed');
         if (saved !== null) {
@@ -1429,7 +1545,7 @@
           subs: ['全部商品', '✈️ 親飛連線', '⚡ 現貨', '📦 預購']
         });
       }
-      
+
       const hashStr = (typeof window !== 'undefined' ? (window.location.hash || '') : '');
       const savedParent = (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('buyer_active_parent') || '') : '');
       const isTargetingLive = (activeParent && activeParent.includes('連線')) ||
@@ -1817,7 +1933,7 @@
             if (p && p.source) savedSrc = p.source;
           }
         }
-      } catch (e) {}
+      } catch (e) { }
 
       const vipSrc = document.getElementById('vipSource');
       if (vipSrc) vipSrc.value = savedSrc || '';
@@ -1918,17 +2034,11 @@
             return;
           }
           if (!regRes.ok || !regJson || !regJson.success) {
+            alert('⚠️ 會員開通同步失敗：' + (regJson && regJson.message ? regJson.message : '系統忙碌中，請稍後再試'));
             if (btnUnlock) {
               btnUnlock.disabled = false;
               btnUnlock.textContent = '✨ 立即開通 VIP 瀏覽商品';
             }
-            if (!idToken && typeof liff !== 'undefined' && typeof liff.login === 'function') {
-              if (confirm('⚠️ 尚未取得 LINE 驗證身分（' + (regJson && regJson.message ? regJson.message : '本機預覽請先完成 LINE 登入授權') + '）。\n\n是否立即前往 LINE 登入授權？')) {
-                liff.login({ redirectUri: window.location.href });
-              }
-              return;
-            }
-            alert('⚠️ 會員開通同步失敗：' + (regJson && regJson.message ? regJson.message : '系統忙碌中，請稍後再試'));
             return;
           }
         } catch (e) {
@@ -1964,37 +2074,34 @@
     window.addEventListener('resize', updateStickyHeaderOffset);
     window.addEventListener('orientationchange', updateStickyHeaderOffset);
 
-    window.onload = function() {
+    let hasCatalogLobbyBooted = false;
+    function startCatalogLobbyBoot(skipInitLiff = false) {
+      if (hasCatalogLobbyBooted) return;
+      hasCatalogLobbyBooted = true;
+      updateStickyHeaderOffset();
+      checkVipGateOnLoad();
+      restoreBuyerCategoryState();
+      updateSidebarUI();
+      renderSidebarMenu();
+      renderSubcatChips();
+      restoreInstantCache();
+      if (!skipInitLiff) initLiff();
+      fetchProducts();
+      triggerCatalogPageView();
+    }
+
+    window.onload = function () {
       if (IS_BLOCKED_HOSTED_TEST) return;
       // 0. 即時測量頂部 Header 置頂高度
       updateStickyHeaderOffset();
 
-      // 🛡️ 核心：若為靜默後台授權中繼，絕對不加載大廳任何畫面或商品，僅完成 Token 換取後直達後台
-      if (window.IS_SILENT_ADMIN_RELAY) {
+      // 🛡️ 核心：若為靜默後台或買家授權中繼，先不渲染大廳，僅完成 Token 換取後安全導向目標頁
+      if (window.IS_SILENT_ADMIN_RELAY || window.IS_SILENT_BUYER_RELAY) {
         initLiff();
         return;
       }
 
-      // 0. 瞬間檢查 VIP 資格 (老客 0 毫秒無感秒開)
-      checkVipGateOnLoad();
-
-      // 🔄 優先還原重新整理前的分類狀態 (URL Hash 優先，其次為 sessionStorage)
-      restoreBuyerCategoryState();
-
-      // 0. 立即渲染品類側欄與次分類膠囊 (桌面版預設展開 76px 雙欄佈局)
-      updateSidebarUI();
-      renderSidebarMenu();
-      renderSubcatChips();
-
-      // 0. 瞬間快取還原 (0 毫秒極速呈現上次畫面，消除等待白屏/骨架屏)
-      restoreInstantCache();
-
-      // 1. 雙軌並行發動 (LIFF 身分驗證 與 商品清單下載 同時出發，互不卡住)
-      initLiff();
-      fetchProducts();
-
-      // 2. 靜默記錄大廳瀏覽次數 (若有身分秒發，若無身分等待 600ms 緩衝以利 LIFF 授權)
-      triggerCatalogPageView();
+      startCatalogLobbyBoot(false);
     };
 
     let hasSentCatalogPv = false;
@@ -2044,7 +2151,7 @@
           if (typeof liff !== 'undefined' && typeof liff.getIDToken === 'function' && liff.isLoggedIn && liff.isLoggedIn()) {
             currentIdToken = liff.getIDToken() || '';
           }
-        } catch (e) {}
+        } catch (e) { }
         let visitorId = sessionStorage.getItem('pv_visitor_id');
         if (!visitorId) {
           visitorId = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -2075,9 +2182,9 @@
             headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify(payload),
             keepalive: true
-          }).catch(() => {});
+          }).catch(() => { });
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 0 毫秒快取恢復機制 (SWR 模式)
@@ -2113,7 +2220,7 @@
                   p.categoryTags = tagMap[p.id];
                 }
               });
-            } catch (e) {}
+            } catch (e) { }
 
             allProducts.forEach((p, idx) => { if (p._orderIndex === undefined) p._orderIndex = idx; });
             document.getElementById('skeletonLoader').style.display = 'none';
@@ -2150,6 +2257,39 @@
       if (topAdminBtn) topAdminBtn.href = `admin-card-generator.html?v=${APP_VER}`;
     }
 
+    function buildCleanLiffRedirectUri(rawUrl) {
+      try {
+        const u = new URL(rawUrl || window.location.href, window.location.href);
+        ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => u.searchParams.delete(k));
+        return u.href;
+      } catch (e) {
+        return window.location.origin + window.location.pathname + '?v=' + APP_VER;
+      }
+    }
+
+    function redirectToSafeLiffLogin(isUserTriggered) {
+      if (typeof liff === 'undefined' || typeof liff.login !== 'function') return false;
+      try {
+        const now = Date.now();
+        const rawGuard = sessionStorage.getItem('liff_login_loop_guard');
+        let guard = { ts: now, count: 0 };
+        if (rawGuard) {
+          const parsed = JSON.parse(rawGuard);
+          if (parsed && (now - Number(parsed.ts || 0)) < 15000) {
+            guard = { ts: Number(parsed.ts), count: Number(parsed.count || 0) };
+          }
+        }
+        if (!isUserTriggered && guard.count >= 2) {
+          document.documentElement.style.display = '';
+          return false;
+        }
+        guard.count += 1;
+        sessionStorage.setItem('liff_login_loop_guard', JSON.stringify(guard));
+      } catch (e) {}
+      liff.login({ redirectUri: buildCleanLiffRedirectUri(window.location.href) });
+      return true;
+    }
+
     // 初始化 LINE LIFF (身分驗證與後端歸戶自動對齊)
     async function initLiff() {
       const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -2163,11 +2303,17 @@
           await liff.init({ liffId: CONFIG.LIFF_ID });
           if (!liff.isLoggedIn()) {
             if (!isLocal) {
-              // 徹底消滅 GUEST：線上環境未登入直接自動導向 LINE 登入授權
-              liff.login({ redirectUri: window.location.href });
+              // 徹底消滅 GUEST：線上環境未登入導向 LINE 登入授權（含防無限重導熔斷）
+              const started = redirectToSafeLiffLogin(false);
+              if (!started) {
+                document.documentElement.style.display = '';
+                if (!window.IS_SILENT_ADMIN_RELAY) startCatalogLobbyBoot(true);
+                alert('⚠️ LINE 登入授權未能自動完成（可能因瀏覽器封鎖跨站 Cookie），請點擊確定後手動重新登入，或改用 LINE App 內開啟。');
+              }
               return;
             }
           } else {
+            try { sessionStorage.removeItem('liff_login_loop_guard'); } catch (e) {}
             const profile = await liff.getProfile();
             const currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
             currentUserId = profile.userId;
@@ -2186,7 +2332,7 @@
               });
               sessionStorage.setItem('liff_user_profile', profStr);
               localStorage.setItem('liff_user_profile', profStr);
-            } catch (e) {}
+            } catch (e) { }
 
             // 若為管理員靜默授權中繼，完成 LIFF 登入後即導回管理後台（不依賴本地快取，由後台自行執行 UID + PIN 雙重驗證）
             const isExplicitStore = Boolean(window.IS_EXPLICIT_STORE_MODE || urlParams.get('view') === 'store' || urlParams.get('mode') === 'buyer' || urlParams.has('store'));
@@ -2195,12 +2341,12 @@
             try {
               hasPendingAdminRelay = Boolean(window.IS_SILENT_ADMIN_RELAY || sessionStorage.getItem('liff_admin_login_pending') === '1');
               adminReturnUrl = sessionStorage.getItem('liff_admin_return_url') || '';
-            } catch (e) {}
+            } catch (e) { }
             if (hasPendingAdminRelay && (window.IS_SILENT_ADMIN_RELAY || !isExplicitStore)) {
               try {
                 sessionStorage.removeItem('liff_admin_login_pending');
                 sessionStorage.removeItem('liff_admin_return_url');
-              } catch (e) {}
+              } catch (e) { }
               let safeReturnUrl = 'admin-card-generator.html?v=' + APP_VER;
               if (adminReturnUrl) {
                 try {
@@ -2209,10 +2355,68 @@
                     parsedReturn.searchParams.set('v', APP_VER);
                     safeReturnUrl = parsedReturn.href;
                   }
-                } catch (urlErr) {}
+                } catch (urlErr) { }
               }
               window.location.replace(safeReturnUrl);
               return;
+            }
+
+            // 🛡️ 買家 OAuth 授權中繼導回：確認已取得 LINE 登入狀態後，安全導回原商品頁／查單頁
+            let buyerReturnUrl = '';
+            try {
+              buyerReturnUrl = sessionStorage.getItem('liff_buyer_return_url') || '';
+              if (buyerReturnUrl) sessionStorage.removeItem('liff_buyer_return_url');
+            } catch (e) {}
+            if (buyerReturnUrl) {
+              try {
+                const parsedBuyer = new URL(buyerReturnUrl, window.location.href);
+                if (parsedBuyer.origin === window.location.origin && /\/(product|my-orders|index|catalog)\.html$/i.test(parsedBuyer.pathname)) {
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => parsedBuyer.searchParams.delete(k));
+                  parsedBuyer.searchParams.set('v', APP_VER);
+                  window.location.replace(parsedBuyer.href);
+                  return;
+                }
+              } catch (buyerUrlErr) {}
+            }
+            if (window.IS_SILENT_BUYER_RELAY) {
+              let relayTarget = '';
+              if (urlParams.has('liff.state')) {
+                let sRaw = urlParams.get('liff.state') || '';
+                if (/^%(?:3F|2F)/i.test(sRaw) || (!sRaw.includes('=') && !sRaw.includes('?') && /%3D/i.test(sRaw))) {
+                  try { sRaw = decodeURIComponent(sRaw); } catch (e) {}
+                }
+                const qIdxS = sRaw.indexOf('?');
+                const sParams = new URLSearchParams(qIdxS !== -1 ? sRaw.slice(qIdxS) : (sRaw.startsWith('?') ? sRaw : ('?' + sRaw)));
+                const sAct = (sParams.get('action') || sParams.get('page') || '').toLowerCase();
+                if (sAct === 'orders' || sAct === 'myorders' || sAct === 'checkout' || sParams.has('orders')) {
+                  sParams.set('v', APP_VER);
+                  relayTarget = 'my-orders.html?' + sParams.toString();
+                } else if (sParams.get('p') || sParams.get('pid') || sParams.get('productId') || sParams.get('id')) {
+                  sParams.set('v', APP_VER);
+                  relayTarget = 'product.html?' + sParams.toString();
+                }
+              }
+              if (!relayTarget) {
+                const oAct = (urlParams.get('action') || urlParams.get('page') || '').toLowerCase();
+                if (oAct === 'orders' || oAct === 'myorders' || oAct === 'checkout' || urlParams.has('orders')) {
+                  const pOut = new URLSearchParams(urlParams.toString());
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri'].forEach(k => pOut.delete(k));
+                  pOut.set('v', APP_VER);
+                  relayTarget = 'my-orders.html?' + pOut.toString();
+                } else if (urlParams.get('p') || urlParams.get('pid') || urlParams.get('productId') || urlParams.get('id')) {
+                  const pOut = new URLSearchParams(urlParams.toString());
+                  ['code', 'state', 'liffClientId', 'liffRedirectUri'].forEach(k => pOut.delete(k));
+                  pOut.set('v', APP_VER);
+                  relayTarget = 'product.html?' + pOut.toString();
+                }
+              }
+              if (relayTarget) {
+                window.location.replace(relayTarget);
+                return;
+              }
+              document.documentElement.style.display = '';
+              window.IS_SILENT_BUYER_RELAY = false;
+              startCatalogLobbyBoot(true);
             }
 
             // 🛡️ 賣家管理員狀態識別 (移除硬編碼 UID，僅比對已通過後端驗證之本機管理員快取)
@@ -2225,7 +2429,7 @@
               try {
                 localStorage.removeItem('line_order_is_admin');
                 localStorage.removeItem('line_order_admin_uid');
-              } catch (e) {}
+              } catch (e) { }
             }
 
             if (isAdminUser) {
@@ -2244,7 +2448,7 @@
                   window.location.replace('admin-card-generator.html?v=' + APP_VER);
                   return;
                 }
-              } catch (e) {}
+              } catch (e) { }
             }
 
             updateOrderLinks();
@@ -2269,10 +2473,12 @@
                   localStorage.setItem('line_order_customer_profile', JSON.stringify(json.profile));
                   unlockVipGate();
                 }
-              } catch (e) {}
+              } catch (e) { }
             }
           }
         } catch (err) {
+          document.documentElement.style.display = '';
+          if (!window.IS_SILENT_ADMIN_RELAY) startCatalogLobbyBoot(true);
           console.warn('LIFF 初始化略過或非 LINE 瀏覽器環境:', err);
         }
       }
@@ -2307,7 +2513,7 @@
       if (!str || !String(str).trim()) return null;
       let s = String(str).trim();
       s = s.replace(/年|月/g, '-').replace(/日/g, ' ').replace(/\//g, '-').replace(/\s+/g, ' ').trim();
-      
+
       const shortMatch = s.match(/^(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})/);
       if (shortMatch) {
         const currentYear = new Date().getFullYear();
@@ -2454,7 +2660,7 @@
                 p.categoryTags = tagMap[p.id];
               }
             });
-          } catch (e) {}
+          } catch (e) { }
 
           allProducts.forEach((p, idx) => { p._orderIndex = idx; });
 
@@ -2464,7 +2670,7 @@
               products: allProducts,
               settings: sett
             }));
-          } catch (e) {}
+          } catch (e) { }
 
           // 🔄 取得商品資料並計算連線商品後，再次鎖定母類與子類狀態，保證重新整理不跳頁
           restoreBuyerCategoryState();
@@ -2728,8 +2934,8 @@
 
         const discountDiff = (rawPriceNum > priceNum) ? (rawPriceNum - priceNum) : 0;
 
-        const origPriceHtml = (origPriceNum > 0 && origPriceNum > priceNum) 
-          ? `<span class="card-original-price">NT$ ${origPriceNum.toLocaleString()}</span>` 
+        const origPriceHtml = (origPriceNum > 0 && origPriceNum > priceNum)
+          ? `<span class="card-original-price">NT$ ${origPriceNum.toLocaleString()}</span>`
           : '';
 
         // 多規格獨立價格判定：若各規格價格不同，顯示「NT$ 最低價 起」(同步套用有效特價折減差額)
@@ -2748,7 +2954,7 @@
               return null;
             })
             .filter(p => p !== null && !isNaN(p) && p > 0);
-          
+
           if (specPrices.length > 0) {
             const minP = Math.min(...specPrices);
             const maxP = Math.max(...specPrices);
@@ -2945,4 +3151,5 @@
     }
   </script>
 </body>
+
 </html>

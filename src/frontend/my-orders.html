@@ -1261,7 +1261,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261214_v1';
+    const APP_VER = '20261215_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1590,7 +1590,28 @@
         return;
       }
       if (typeof liff !== 'undefined' && typeof liff.login === 'function') {
-        liff.login({ redirectUri: window.location.href });
+        try {
+          const now = Date.now();
+          const rawGuard = sessionStorage.getItem('liff_buyer_login_guard');
+          let guard = { ts: now, count: 0 };
+          if (rawGuard) {
+            const parsed = JSON.parse(rawGuard);
+            if (parsed && (now - Number(parsed.ts || 0)) < 15000) {
+              guard = { ts: Number(parsed.ts), count: Number(parsed.count || 0) };
+            }
+          }
+          if (guard.count >= 2) {
+            alert('⚠️ LINE 登入授權未能自動完成（可能因瀏覽器限制跨站 Cookie），請改用 LINE App 內開啟。');
+            return;
+          }
+          guard.count += 1;
+          sessionStorage.setItem('liff_buyer_login_guard', JSON.stringify(guard));
+          const retUrl = new URL(window.location.href);
+          ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => retUrl.searchParams.delete(k));
+          retUrl.searchParams.set('v', APP_VER);
+          sessionStorage.setItem('liff_buyer_return_url', retUrl.href);
+        } catch (e) {}
+        liff.login({ redirectUri: new URL('index.html?v=' + APP_VER, window.location.href).href });
       }
     }
 
@@ -1611,6 +1632,10 @@
             return;
           }
         } else {
+          try {
+            sessionStorage.removeItem('liff_buyer_login_guard');
+            sessionStorage.removeItem('liff_login_loop_guard');
+          } catch (e) {}
           const profile = await liff.getProfile();
           currentIdToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
           if (!USE_TEST_ENV && !currentIdToken) {

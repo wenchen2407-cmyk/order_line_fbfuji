@@ -1109,7 +1109,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261214_v1';
+    const APP_VER = '20261215_v1';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1231,10 +1231,13 @@
       loadSavedCustomerInfo();
       setupEventListeners();
 
-      // 1. 並行執行 LIFF、商品資料與新客檢查 (互不卡塞)
+      // 1. 並行執行 LIFF 與商品資料；線上環境未取得本地會員時，先等 initLiff() 確認登入後再決定顯示 VIP 守門牆，避免閃現表單後又被跳走
       initLiff();
       fetchProductData();
-      checkFirstTimeCustomerOnLoad();
+      const _isLocalOnLoad = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (_isLocalOnLoad || !CONFIG.LIFF_ID || CONFIG.LIFF_ID.includes('YOUR_LIFF') || isLocallyVerifiedMember()) {
+        checkFirstTimeCustomerOnLoad();
+      }
     };
 
     function restoreInstantProductCache() {
@@ -1257,6 +1260,41 @@
       } catch (e) { }
     }
 
+    function buildCleanProductReturnUrl() {
+      try {
+        const u = new URL(window.location.href);
+        ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => u.searchParams.delete(k));
+        u.searchParams.set('v', APP_VER);
+        return u.href;
+      } catch (e) {
+        return window.location.origin + window.location.pathname + '?p=' + encodeURIComponent(targetProductId) + '&v=' + APP_VER;
+      }
+    }
+
+    function redirectToBuyerLiffLogin(isUserTriggered) {
+      if (typeof liff === 'undefined' || typeof liff.login !== 'function') return false;
+      try {
+        const now = Date.now();
+        const rawGuard = sessionStorage.getItem('liff_buyer_login_guard');
+        let guard = { ts: now, count: 0 };
+        if (rawGuard) {
+          const parsed = JSON.parse(rawGuard);
+          if (parsed && (now - Number(parsed.ts || 0)) < 15000) {
+            guard = { ts: Number(parsed.ts), count: Number(parsed.count || 0) };
+          }
+        }
+        if (!isUserTriggered && guard.count >= 2) {
+          return false;
+        }
+        guard.count += 1;
+        sessionStorage.setItem('liff_buyer_login_guard', JSON.stringify(guard));
+        sessionStorage.setItem('liff_buyer_return_url', buildCleanProductReturnUrl());
+      } catch (e) {}
+      const endpointRedirect = new URL('index.html?v=' + APP_VER, window.location.href).href;
+      liff.login({ redirectUri: endpointRedirect });
+      return true;
+    }
+
     // 1. 初始化 LINE LIFF
     async function initLiff() {
       const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -1273,12 +1311,20 @@
         await liff.init({ liffId: CONFIG.LIFF_ID });
         if (!liff.isLoggedIn()) {
           if (!isLocal) {
-            // 徹底消滅 GUEST / TEST_USER：線上環境未登入自動導向 LINE 快速登入授權
-            liff.login({ redirectUri: window.location.href });
+            // 徹底消滅 GUEST / TEST_USER：經由 Endpoint 中繼進行 LINE 登入授權（含防閃爍熔斷）
+            const started = redirectToBuyerLiffLogin(false);
+            if (!started) {
+              checkFirstTimeCustomerOnLoad();
+              alert('⚠️ LINE 登入授權未能自動完成（可能因瀏覽器限制跨站 Cookie），請改用 LINE App 內開啟或再試一次。');
+            }
             return;
           }
           document.getElementById('userName').textContent = `${currentUser.displayName} (本機訪客預覽)`;
         } else {
+          try {
+            sessionStorage.removeItem('liff_buyer_login_guard');
+            sessionStorage.removeItem('liff_login_loop_guard');
+          } catch (e) {}
           const profile = await liff.getProfile();
           currentUser.userId = profile.userId;
           currentUser.idToken = (typeof liff.getIDToken === 'function' ? liff.getIDToken() : '') || '';
@@ -1311,6 +1357,7 @@
       } catch (err) {
         console.warn('LIFF Init 略過或非 LINE 內部環境:', err);
         document.getElementById('userName').textContent = `${currentUser.displayName} (本機模式)`;
+        checkFirstTimeCustomerOnLoad();
       }
     }
 
@@ -2473,7 +2520,7 @@
       if (!currentUser.userId || currentUser.userId === 'TEST_USER_999' || currentUser.userId.startsWith('GUEST_')) {
         if (!isLocal && typeof liff !== 'undefined' && !liff.isLoggedIn()) {
           alert('請先授權連線您的 LINE 帳號，以利享有專屬會員權益與訂購保障！');
-          liff.login({ redirectUri: window.location.href });
+          redirectToBuyerLiffLogin(true);
           return;
         }
       }
@@ -2525,7 +2572,7 @@
           const regJson = await regRes.json().catch(() => null);
           if (regJson && regJson.authExpired && typeof liff !== 'undefined') {
             alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
-            liff.login({ redirectUri: window.location.href });
+            redirectToBuyerLiffLogin(true);
             return;
           }
           if (regJson && regJson.success === true) {
@@ -2544,7 +2591,7 @@
           }
           if (!liveIdToken && typeof liff !== 'undefined' && typeof liff.login === 'function') {
             if (confirm(`⚠️ 尚未取得 LINE 驗證身分（${regErrMsg || '本機預覽請先完成 LINE 登入授權'}）。\n\n是否立即前往 LINE 登入授權？`)) {
-              liff.login({ redirectUri: window.location.href });
+              redirectToBuyerLiffLogin(true);
             }
             return;
           }
@@ -2658,7 +2705,7 @@
           const regJson = await regRes.json().catch(() => null);
           if (regJson && regJson.authExpired && typeof liff !== 'undefined') {
             alert('LINE 連線驗證已逾時，將為您自動重新同步身分...');
-            liff.login({ redirectUri: window.location.href });
+            redirectToBuyerLiffLogin(true);
             return;
           }
           if (regJson && regJson.success === true) {
@@ -2709,7 +2756,7 @@
       if (!currentUser.userId || currentUser.userId === 'TEST_USER_999' || currentUser.userId.startsWith('GUEST_')) {
         if (!isLocal) {
           alert('請先授權登入 LINE 帳號，以利為您保留連線商品名額與訂單追蹤！');
-          if (typeof liff !== 'undefined') liff.login({ redirectUri: window.location.href });
+          if (typeof liff !== 'undefined') redirectToBuyerLiffLogin(true);
           return;
         }
       }
@@ -2767,7 +2814,7 @@
           );
         } else if (result.authExpired && typeof liff !== 'undefined') {
           alert('LINE 連線驗證已逾時，將為您自動重新同步身分後再送出！');
-          liff.login({ redirectUri: window.location.href });
+          redirectToBuyerLiffLogin(true);
         } else {
           alert('登記失敗：' + (result.message || result.error || '系統處理異常'));
         }
