@@ -6,7 +6,7 @@
   <script>
     // ⚡ 0 毫秒極速路由與靜默授權中繼 (單一 LIFF ID 終極優化)
     (function() {
-      const APP_VER = '20261215_v1';
+      const APP_VER = '20261215_v2';
       function appendVersion(target, searchStr) {
         let [path, q] = target.split('?');
         let params = new URLSearchParams(q || '');
@@ -66,7 +66,7 @@
       window.IS_EXPLICIT_STORE_MODE = isStoreMode;
 
       // 檢查是否為管理員相關意圖或回調
-      const hasAdminPending = sessionStorage.getItem('liff_admin_login_pending') === '1';
+      let hasAdminPending = sessionStorage.getItem('liff_admin_login_pending') === '1';
       const action = (p.get('action') || p.get('page') || '').toLowerCase();
       const isOrdersRoute = action === 'orders' || action === 'myorders' || action === 'checkout' || p.has('orders') ||
                             stateActionLower === 'orders' || stateActionLower === 'myorders' || stateActionLower === 'checkout' || stateHasOrders;
@@ -78,6 +78,7 @@
 
       // 🛡️ 核心情境 A：管理員／買家 OAuth 授權回跳靜默中繼
       if ((isStoreMode || isOrdersRoute || isProductRoute) && !isAdminAction) {
+        hasAdminPending = false;
         try {
           sessionStorage.removeItem('liff_admin_login_pending');
           sessionStorage.removeItem('liff_admin_return_url');
@@ -85,18 +86,22 @@
             sessionStorage.removeItem('liff_buyer_return_url');
           }
         } catch (e) {}
-      }
-      if (hasAdminPending || (p.has('code') && isAdminAction)) {
+      } else if (hasAdminPending || (p.has('code') && isAdminAction)) {
         // 必須留在 catalog.html 完成 liff.init() 換取 Token，但 100% 阻斷大廳渲染與商品下載！
         document.documentElement.style.display = 'none';
         window.IS_SILENT_ADMIN_RELAY = true;
         return;
       }
 
+      // 明確開啟後台時（非 OAuth 回調），清除先前殘留的買家未完成登入旗標
+      if (isAdminAction && !hasOAuthCallback && !p.has('liffClientId')) {
+        try { sessionStorage.removeItem('liff_buyer_return_url'); } catch (e) {}
+      }
+
       // 🛡️ 核心情境 A-2：買家 OAuth 授權回跳或子頁登入中繼
       let hasBuyerPending = false;
       try { hasBuyerPending = Boolean(sessionStorage.getItem('liff_buyer_return_url')); } catch (e) {}
-      if (hasOAuthCallback || p.has('liffClientId') || (!isStoreMode && hasBuyerPending)) {
+      if ((!isAdminAction && (hasOAuthCallback || p.has('liffClientId'))) || (!isStoreMode && !isAdminAction && hasBuyerPending)) {
         document.documentElement.style.display = 'none';
         window.IS_SILENT_BUYER_RELAY = true;
         return;
@@ -1376,7 +1381,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261215_v1';
+    const APP_VER = '20261215_v2';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -2277,7 +2282,9 @@
               try {
                 const parsedBuyer = new URL(buyerReturnUrl, window.location.href);
                 if (parsedBuyer.origin === window.location.origin && /\/(product|my-orders|index|catalog)\.html$/i.test(parsedBuyer.pathname)) {
-                  ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => parsedBuyer.searchParams.delete(k));
+                  const hadOAuthState = parsedBuyer.searchParams.has('code') || parsedBuyer.searchParams.has('liffClientId');
+                  ['code', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => parsedBuyer.searchParams.delete(k));
+                  if (hadOAuthState) parsedBuyer.searchParams.delete('state');
                   parsedBuyer.searchParams.set('v', APP_VER);
                   window.location.replace(parsedBuyer.href);
                   return;

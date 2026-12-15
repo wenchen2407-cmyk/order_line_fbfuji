@@ -1261,7 +1261,7 @@
     const IS_BLOCKED_HOSTED_TEST = !IS_LOCAL_DEV && (_outerEnv === 'test' || _stateEnv === 'test');
     const USE_TEST_ENV = IS_LOCAL_DEV && (_envParam !== 'prod');
 
-    const APP_VER = '20261215_v1';
+    const APP_VER = '20261215_v2';
     const CONFIG = {
       APP_VER: APP_VER,
       LIFF_ID: '2011732923-rcjz7Igd',
@@ -1607,7 +1607,9 @@
           guard.count += 1;
           sessionStorage.setItem('liff_buyer_login_guard', JSON.stringify(guard));
           const retUrl = new URL(window.location.href);
-          ['code', 'state', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => retUrl.searchParams.delete(k));
+          const hadOAuthState = retUrl.searchParams.has('code') || retUrl.searchParams.has('liffClientId');
+          ['code', 'liffClientId', 'liffRedirectUri', 'error', 'error_description'].forEach(k => retUrl.searchParams.delete(k));
+          if (hadOAuthState) retUrl.searchParams.delete('state');
           retUrl.searchParams.set('v', APP_VER);
           sessionStorage.setItem('liff_buyer_return_url', retUrl.href);
         } catch (e) {}
