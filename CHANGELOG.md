@@ -5,6 +5,36 @@
 
 ---
 
+## [v3.2.1] - 2026-12-15
+
+### 📌 部署端點對照表 (Deployment Manifest)
+| 部署環境 | 項目名稱 | 版本標記 / 雜湊值 | 說明 |
+| :--- | :--- | :--- | :--- |
+| **正式機 GAS** | Google Apps Script Web App | **Version @67** (`AKfycbzz5Upj-2ho-n6kdWqffD3a0B6xNki6FYjwrQP7RVDP9d41PALA-6JVZeeC1CnJn7ZG`) | 全站資安加固、結帳中斷復原與配額保護 |
+| **正式機前端** | GitHub Pages (`origin/main`) | **Commits `ecbbccd` / `2474fa8` / `ec245ed`** (`v=20261215_v2`) | 買家靜默 OAuth 中繼、商品推播防閃爍與路由互斥修正 |
+| **測試機 GAS** | Google Apps Script Web App | **Version @61** (`AKfycbyJF307P3fB6IiBEXstoIT0rB8up4XaL5QkiQJZtK85dIcWTlZjYpfvO7z-SZyD4Bo`) | 測試驗證環境 |
+
+---
+
+### 🔐 安全加固、交易復原與推播體驗修復 (Security, Recovery & Routing Fixed)
+- **全站資安加固與敏感預設值清除（v3.2 ~ `ecbbccd`）**：
+  - [06_SystemAdminService.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/06_SystemAdminService.gs)：移除硬編碼銀行帳號、戶名與行動支付預設值，全面改由《系統設定》讀取；`getPublicSystemSettings()` 改採嚴格白名單欄位輸出，收款帳號僅於驗證管理員後回傳；`handleRecordPageView()` 強制驗證 LINE `idToken`、加入試算表公式注入防護與 `CacheLock` 忙碌保護（`lockContended` 不再假回成功）。
+  - [00_Config.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/00_Config.gs) & [01_Router.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/01_Router.gs)：`checkIsAdmin()` 強制結合 LINE `idToken` 與 PIN 雙重驗證並加入 `CacheService` 連續失敗鎖定；移除 `doGet` URL Query 傳遞管理員 Token 路徑；正式網域全面阻擋 `?env=test`（含 `liff.state` 包裝）。
+- **結帳中斷交易復原與 Script Properties 配額防護（[03_OrderService.gs](file:///Users/wen/projects/Project%20LINE%20Order/src/gas/modules/03_OrderService.gs)）**：
+  - 建立 `CO_PENDING_` 分片交易快照、`CO_PENDING_WFP_` / `CO_PENDING_WFR_` 獨立不可變寫入旗標與綁定 `checkoutId` 的 `CO_PENDING_L5_` 紀錄，搭配等長 `{ __chunked: true, __del: 0/1, count }` 原地停用標記。
+  - 若賣家於買家斷線重試期間將缺貨商品改為「採購成功」，`reconcilePendingCheckoutTx_` 與 `batchIndices` 檢查皆完整保留賣家最新採購狀態。
+- **商品推播新客防閃爍與 LINE OAuth 買家中繼（`2474fa8` / `ec245ed`）**：
+  - [index.html](file:///Users/wen/projects/Project%20LINE%20Order/index.html) & [catalog.html](file:///Users/wen/projects/Project%20LINE%20Order/catalog.html)：新增 `IS_SILENT_BUYER_RELAY`，遇到 `code` + `state`、`liffClientId` 或 `liff_buyer_return_url` 時先留在 Endpoint 完成 `liff.init()` 換證再導回目標頁；確保管理員與買家靜默中繼分支互斥，核心情境 B 排除商品推播路由，並於導回時保留 `?state=shipped` 等訂單預覽參數。
+  - [product.html](file:///Users/wen/projects/Project%20LINE%20Order/product.html)：VIP 建檔必須等後端 `registerCustomer` 回傳 `success === true` 才寫入本地快取並解鎖；線上未完成 `initLiff()` 前延後顯示 `#vipGateOverlay` 消除閃爍，全頁 `liff.login()` 統一經由 `redirectToBuyerLiffLogin()` 走 Endpoint 中繼並具 15 秒 / 2 次防死循環熔斷。
+  - [my-orders.html](file:///Users/wen/projects/Project%20LINE%20Order/my-orders.html)：外部重新登入同步走 Endpoint 中繼與 Loop Breaker，並保留 `state=shipped` 預覽參數。
+
+### 🛡️ 驗測紀錄 (Safeguards)
+- `node scripts/build-gas.js`：7 個模組、79 個函式、7,121 行代碼（315.8 KB），100% 通過 V8 語法檢測；5 份 HTML 內嵌腳本 `vm.Script` 語法檢測與 `src/frontend/*` 鏡像 `cmp -s` 比對全數通過。
+- 測試機 `@61`：[test-customer-source.js](file:///Users/wen/projects/Project%20LINE%20Order/scripts/test-customer-source.js) **23 / 23 PASS**；`getProducts` / `getSettings` / `recordPageView` PASS。
+- 正式機 `@67`：[test-prod-smoke.js](file:///Users/wen/projects/Project%20LINE%20Order/scripts/test-prod-smoke.js) **11 / 16 PASS**（公開商品/設定讀取、進站日誌與匿名 `checkCustomer` 阻擋全數通過；5 項需 LINE `idToken` 之憑證檢查於無 Token CLI 下依資安規範拒絕）；GitHub Pages 5 頁均已確認生效 `APP_VER = '20261215_v2'`。
+
+---
+
 ## [v2.5.4] - 2026-12-13
 
 ### 📌 部署端點對照表 (Deployment Manifest)
